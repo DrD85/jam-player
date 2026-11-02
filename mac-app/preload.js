@@ -1,0 +1,29 @@
+// Bridge between the player page and the app (jam.js, meter.js, main.js). The page gets these functions and nothing
+// else of Electron (the folder's files it reads from their jamfile:// addresses); without them (in Chrome) it chooses
+// folders and reads files itself, and the LUFS meter opens the audio input itself (on a Mac only channels 1/2).
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('jamHost', {
+  pick: () => ipcRenderer.invoke('jam:pick'),                    // macOS folder dialog -> { root, name, files } or null
+  last: () => ipcRenderer.invoke('jam:last'),                    // the folder of last time, or null
+  list: paths => ipcRenderer.invoke('jam:list', paths),          // dropped files / folders -> { root, name, files } or { error }
+  convert: file => ipcRenderer.invoke('jam:convert', file),      // Apple Lossless, AIFF, CAF as WAV: { url } or { error }
+  pathOf: file => webUtils.getPathForFile(file),
+  view: options => ipcRenderer.send('jam:view', options),        // { mini, height }: the window of the mini player
+  onMenu: handler => {                                           // 'open', 'view', 'fullscreen-on', 'fullscreen-off'
+    ipcRenderer.removeAllListeners('jam:menu');
+    ipcRenderer.on('jam:menu', (event, command) => handler(command));
+  }
+});
+
+// The LUFS meter of the large view: the nano-meter helper reads any channel pair with Core Audio (meter.js,
+// native/nano-meter.swift - the same as in the Nano Cortex Editor and the LUFS Meter).
+contextBridge.exposeInMainWorld('nanoMeter', {
+  list: () => ipcRenderer.invoke('meter:list'),                  // { devices: [{ uid, name, channels, rate, default }] } or { error }
+  start: options => ipcRenderer.invoke('meter:start', options),  // { uid, first } -> { name, channels, rate, first, count } or { error }
+  stop: () => ipcRenderer.invoke('meter:stop'),
+  onData: handler => {                                           // { p: [left, right], e, n } every 25 ms, or { error }
+    ipcRenderer.removeAllListeners('meter:data');
+    ipcRenderer.on('meter:data', (event, data) => handler(data));
+  }
+});

@@ -1,0 +1,2331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' blob: data: jamfile:; media-src blob: jamfile:; connect-src 'self' jamfile:" />
+  <title>Jam Player</title>
+  <link rel="stylesheet" href="fonts/plex.css" />
+  <style>
+    /* The look of the Nano Cortex Editor: black, IBM Plex Sans, light filled controls, segmented boxes, round chips. */
+    :root {
+      color-scheme: dark;   /* dark scrollbars and menus */
+      --bg: #000000;
+      --text: #f2f2f2;
+      --muted: #8e9297;
+      --accent: #e9e9e9;
+      --green: #45F862;
+      --r-control: 9px; --r-panel: 12px; --r-card: 16px; --r-dialog: 18px;
+      --ico-jam: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M9 18V6l10-2v12'/><circle cx='6.5' cy='18' r='2.5'/><circle cx='16.5' cy='16' r='2.5'/></g></svg>");
+      --ico-play: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M8 5v14l11-7z'/></g></svg>");
+      --ico-pause: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M8 5v14M16 5v14'/></g></svg>");
+      --ico-track-prev: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M6 5v14M19 6v12l-10-6z'/></g></svg>");
+      --ico-track-next: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M18 5v14M5 6v12l10-6z'/></g></svg>");
+      --ico-folder: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/></g></svg>");
+      --ico-list: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'/></g></svg>");
+      --ico-repeat: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M17 2l4 4-4 4'/><path d='M3 11V9a3 3 0 0 1 3-3h15'/><path d='M7 22l-4-4 4-4'/><path d='M21 13v2a3 3 0 0 1-3 3H3'/></g></svg>");
+      --ico-midi: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M10 3.5h4'/><circle cx='7' cy='12' r='0.6'/><circle cx='17' cy='12' r='0.6'/><circle cx='8.5' cy='8.5' r='0.6'/><circle cx='15.5' cy='8.5' r='0.6'/><circle cx='12' cy='16.5' r='0.6'/></g></svg>");
+      --ico-restart: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12a8 8 0 1 0 2.4-5.7'/><path d='M4 4v4.5h4.5'/></g></svg>");
+      --ico-close: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></g></svg>");
+      --ico-large: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'/></g></svg>");
+      --ico-mini: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 14h6v6M20 10h-6V4M10 14l-6.5 6.5M14 10l6.5-6.5'/></g></svg>");
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      background: radial-gradient(circle at top, #161616 0%, #000000 60%) fixed, #000;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+    button, select, input { font: inherit; }
+    button {
+      background: linear-gradient(180deg, #191b1d, #111315);
+      color: var(--text);
+      border: 1px solid #3a3d40;
+      border-radius: var(--r-control);
+      padding: 10px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    button:hover { border-color: var(--accent); }
+    button:focus-visible, select:focus-visible { outline: 2px solid rgba(69, 248, 98, .85); outline-offset: 2px; }
+    button.primary { background: #ececec; border-color: #ececec; color: #0d0f11; }
+    button.primary:hover { background: #fff; border-color: #fff; }
+    button.btn-small { padding: 6px 12px; font-size: 12.5px; border-radius: 6px; }
+    select { background: #111315; color: var(--text); border: 1px solid #3a3d40; border-radius: var(--r-control); padding: 7px 10px; outline: none; font-size: 12.5px; }
+    select:focus { border-color: var(--accent); }
+
+    .ico { display: inline-block; width: 20px; height: 20px; flex: none; background: currentColor;
+           -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+    .icon-btn { width: 40px; height: 40px; padding: 0; display: inline-grid; place-items: center; letter-spacing: 0; color: #d6d6d6; flex: none; }
+    .icon-btn:hover { color: #fff; }
+    .icon-btn.on { background: #ececec; border-color: #ececec; color: #0d0f11; }
+    .icon-btn.on:hover { color: #000; border-color: #fff; }
+    .tool-sep { width: 1px; height: 26px; background: #2b2f33; margin: 0 4px; flex: none; }
+
+    /* segmented control: one frame, the active segment filled light */
+    .seg-box { display: inline-flex; align-items: stretch; height: 40px; flex: none; border: 1px solid #3a3d40; border-radius: 10px;
+               background: linear-gradient(180deg, #191b1d, #111315); }
+    .seg-box:hover { border-color: var(--accent); }
+    .seg-box .seg { display: grid; place-items: center; width: 42px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #d6d6d6; letter-spacing: 0; }
+    .seg-box .seg:first-child { border-radius: 9px 0 0 9px; }
+    .seg-box .seg:last-child { border-radius: 0 9px 9px 0; }
+    .seg-box > * + * { border-left: 1px solid #2b2f33; }
+    .seg-box .seg:hover { color: #fff; }
+    .seg-box .seg.wide { width: 56px; }
+    .seg-box .seg.on { background: #ececec; color: #0d0f11; }
+    .seg-box .seg.sign { width: 36px; font-size: 18px; font-weight: 500; line-height: 1; }
+    .seg-box .seg-value { display: inline-flex; align-items: baseline; align-self: stretch; gap: 5px; padding: 0 12px; line-height: 38px; white-space: nowrap; }
+    .seg-box .seg-value strong { font-size: 13.5px; font-weight: 650; color: #f2f2f2; font-variant-numeric: tabular-nums; }
+    .seg-box .seg-value em { font-style: normal; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .seg-box button.seg-value { height: auto; border-width: 0 0 0 1px; border-color: #2b2f33; border-radius: 0; background: transparent; font-weight: inherit; letter-spacing: 0; cursor: default; }
+    .seg-box.set button.seg-value { cursor: pointer; }
+    .seg-box.set button.seg-value:hover strong { color: #fff; }
+    .seg-box:not(.set) button.seg-value strong { color: var(--muted); }
+    .seg-box.off { opacity: .45; pointer-events: none; }
+
+    .dlg-title { margin: 0; font-size: 17px; font-weight: 650; color: #f2f2f2; }
+    .dlg-sub { margin-top: 6px; color: #9aa0a6; font-size: 13px; line-height: 1.45; }
+    .dlg-close { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #1d2024; border-color: #2c3035; color: #c8ccd1; flex: none; }
+    .dlg-close:hover { background: #2a2e33; border-color: #3a3f45; color: #fff; }
+    .dlg-close .ico { width: 16px; height: 16px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border: 1px solid #2c3035; border-radius: 999px; background: #121416;
+            color: #c8ccd1; font-size: 12px; white-space: nowrap; }
+    .chip b { color: #f2f2f2; font-weight: 650; }
+    .chip.warn { border-color: #5a4316; color: #ffb02e; }
+
+    /* ---------- top bar (large view) ---------- */
+    .topbar { order: 0; flex: none; display: flex; align-items: center; gap: 10px 18px; min-height: 66px; padding: 12px 24px; border-bottom: 1px solid #171717;
+              background: #08090a; }
+    .brand { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; }
+    .brand-disc { width: 28px; height: 28px; border-radius: 50%; flex: none;
+                  background: radial-gradient(circle, #f2f2f2 0 9%, #45F862 10% 30%, #111 31% 34%, #1c1d1f 35% 100%); box-shadow: inset 0 0 0 1px #333; }
+    .brand h1 { margin: 0; font-size: 15px; letter-spacing: .16em; color: #f4f4f4; font-weight: 650; text-transform: uppercase; white-space: nowrap; }
+    .version { padding: 2px 7px; border: 1px solid #3a3a3a; border-radius: 999px; color: #8a8a8a; font-size: 10px; letter-spacing: .12em; white-space: nowrap; }
+    .tools { display: flex; align-items: center; gap: 8px; }
+
+    /* ---------- the stage: the LUFS meter on top, below it the turntable left, now playing and the list right ---------- */
+    .stage { order: 1; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(340px, 1fr); grid-template-rows: auto minmax(0, 1fr);
+             gap: 18px 36px; padding: 18px 32px 20px 40px; }
+    /* the record takes the room the meter leaves: as large as the cell allows */
+    .deck { position: relative; align-self: stretch; min-height: 0; container-type: size; }
+    .turntable { --disc: min(100cqh - 16px, 100cqw / 1.17, 600px); position: absolute; inset: 0; margin: auto; width: calc(var(--disc) * 1.16); height: var(--disc); }
+    .platter { position: relative; width: var(--disc); height: var(--disc); }
+    .platter::before { content: ""; position: absolute; inset: -3.5%; border-radius: 50%; background: radial-gradient(circle, #1b1d20 0 68%, #101113 70%, #0a0a0b 100%);
+                       box-shadow: 0 40px 80px rgba(0, 0, 0, .7), inset 0 0 0 1px #24272b; }
+    .record { position: absolute; inset: 0; border-radius: 50%; will-change: transform;
+              background:
+                conic-gradient(from 0deg, rgba(255,255,255,.035), rgba(255,255,255,0) 12%, rgba(255,255,255,.02) 31%, rgba(255,255,255,0) 47%, rgba(255,255,255,.03) 66%, rgba(255,255,255,0) 83%, rgba(255,255,255,.035)),
+                radial-gradient(circle, transparent 0 63.2%, rgba(255,255,255,.05) 63.5% 63.9%, transparent 64.2% 79.2%, rgba(255,255,255,.05) 79.5% 79.9%, transparent 80.2% 97%, #2a2b2d 97.3% 97.8%, #0c0c0d 98%),
+                repeating-radial-gradient(circle, #0d0d0e 0 1.1px, #19191b 1.6px 2.3px);
+              box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #1e2023; }
+    .label { position: absolute; inset: 32%; border-radius: 50%; overflow: hidden; container-type: size; background: #3b3f45; box-shadow: 0 0 0 2px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08); }
+    .label-art { position: absolute; inset: 0; background-size: cover; background-position: center; }
+    .label-text { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; align-items: center; padding: 12cqw 14cqw; text-align: center;
+                  color: rgba(255, 250, 240, .92); }
+    .label-text b { align-self: end; margin-bottom: 15cqw; max-width: 100%; font-size: 7.6cqw; font-weight: 650; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .label-text span { grid-row: 3; align-self: start; margin-top: 15cqw; max-width: 100%; font-size: 5.2cqw; letter-spacing: .14em; text-transform: uppercase; opacity: .8;
+                       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .label-text i { position: absolute; right: 13cqw; top: 46cqw; font-style: normal; font-size: 5cqw; opacity: .7; }
+    .label::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 46%, rgba(0,0,0,.18) 47% 48%, transparent 49%); }
+    .label.art .label-text { display: none; }
+    .spindle { position: absolute; left: 50%; top: 50%; width: 2.6%; height: 2.6%; margin: -1.3% 0 0 -1.3%; border-radius: 50%;
+               background: radial-gradient(circle at 35% 35%, #f4f4f4, #9a9ea4 45%, #4b4e52); box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
+    /* the light on the record stays where it is while the record turns */
+    .sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+             background: conic-gradient(from 20deg, transparent 0 6%, rgba(255,255,255,.09) 11%, transparent 17% 50%, rgba(255,255,255,.07) 61%, transparent 67%);
+             -webkit-mask: radial-gradient(circle, transparent 0 32.5%, #000 33% 97.5%, transparent 98%); mask: radial-gradient(circle, transparent 0 32.5%, #000 33% 97.5%, transparent 98%); }
+    .arm { position: absolute; left: calc(var(--disc) * .875); top: calc(var(--disc) * -.03); width: calc(var(--disc) * .3); height: calc(var(--disc) * .825);
+           transform-origin: 50% 10.9%; transform: rotate(var(--arm, -7deg)); transition: transform .9s cubic-bezier(.3, .7, .3, 1); filter: drop-shadow(0 14px 14px rgba(0,0,0,.55)); }
+
+    .side { align-self: stretch; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 22px; }
+    .now-big { flex: none; }
+    .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+    .now-big h2 { margin: 8px 0 6px; font-size: clamp(24px, 2.6vw, 36px); font-weight: 650; line-height: 1.15; color: #f4f4f4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .big-sub { font-size: 14px; color: #9aa0a6; min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; min-height: 26px; }
+    .empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 20px; }
+    .empty-actions p { margin: 0; color: #9aa0a6; font-size: 13px; line-height: 1.5; max-width: 440px; }
+    .list-home { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .list-home .list { flex: 1 1 auto; }
+
+    /* ---------- the track list ---------- */
+    .list { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #24282c; border-radius: var(--r-card);
+            background: rgba(14, 16, 18, .92); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+    .list-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px 12px; border-bottom: 1px solid #24282c; }
+    .list-title { flex: 1 1 140px; min-width: 0; }
+    .list-title .dlg-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-sub { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+    #output { flex: 0 1 auto; max-width: 250px; }
+    .rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; display: grid; gap: 2px; align-content: start; }
+    .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 10px; border: 0; border-radius: 8px;
+           background: transparent; color: #d6d6d6; text-align: left; font-weight: 400; letter-spacing: 0; }
+    .row:hover { background: #1a1d20; }
+    .row.sel { background: #202428; color: #fff; }
+    .row .no { display: grid; place-items: center; height: 16px; color: #6f747a; font-size: 12px; }
+    .row .no .ico { width: 13px; height: 13px; color: #f2f2f2; }
+    .row.sel.playing .no .ico { color: var(--green); }
+    .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+    .row.sel .nm { font-weight: 650; }
+    .row .lv { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+    .row.bad .nm, .row.bad .lv { color: #6f747a; }
+    .rows-empty { padding: 26px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+
+    /* ---------- the player bar (the editor's dock) ---------- */
+    .bar { order: 2; flex: none; display: flex; align-items: center; gap: 8px; min-height: 66px; padding: 12px 24px; border-top: 1px solid #1c1f22;
+           background: #08090a; }
+    .now { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; margin: 0 14px; }
+    .title-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+    #title { flex: 0 1 auto; min-width: 90px; font-size: 14.5px; font-weight: 650; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info { flex: 0 100 auto; min-width: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .scrub { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+    .time { min-width: 30px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .time:last-child { text-align: right; }
+    .seek { position: relative; height: 14px; cursor: pointer; }
+    .seek::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 4px; border-radius: 2px; background: #2a2e33; }
+    .seek i { position: absolute; left: 0; top: 5px; height: 4px; width: 0; border-radius: 2px; background: #e6e8ea; }
+    .seek i::after { content: ""; position: absolute; right: -5px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .15s; }
+    .seek:hover i::after { opacity: 1; }
+    /* the little record in the mini player: the cover turns with the track; a click opens the large view */
+    .mini-disc { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; flex: none; }
+    .mini-record { display: block; width: 100%; height: 100%; border-radius: 50%; will-change: transform;
+                   background: repeating-radial-gradient(circle, #0e0e0f 0 1px, #1a1a1c 1.4px 2px); box-shadow: 0 0 0 1px #2a2d31; position: relative; }
+    .mini-label { position: absolute; inset: 30%; border-radius: 50%; background: #3b3f45 center / cover; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+    .mini-label::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #d8d8d8; }
+
+    .mini-home { order: 3; flex: none; padding: 0 12px 12px; }
+    .mini-home .list { max-height: 360px; }
+    .mini-home:not(:has(> .list:not([hidden]))) { padding: 0; }
+
+    /* large view: the bar shows the transport, the scrub and the levels - the title is shown big above */
+    body.view-large .bar .title-line, body.view-large .mini-only { display: none; }
+    body.view-mini .topbar, body.view-mini .stage, body.view-mini .large-only { display: none; }
+    body.view-mini .bar { border-top: 0; border-bottom: 1px solid #1c1f22; }
+
+    /* The Mac app has no title bar: the window buttons sit in the top bar (large view) or the player bar (mini player),
+       and those bars move the window. */
+    html.app body.view-large .topbar, html.app body.view-mini .bar { padding-left: 90px; -webkit-app-region: drag; }
+    html.app.fullscreen body .topbar, html.app.fullscreen body .bar { padding-left: 24px; }
+    html.app button, html.app select, html.app .seek, html.app .seg-box, html.app .mini-disc, html.app .toggle-switch { -webkit-app-region: no-drag; }
+
+    /* a low window: the track list keeps its room, the big title gives way (the bar shows the title then) */
+    @media (max-height: 820px) {
+      body.view-large .now-big { display: none; }
+      body.view-large .bar .title-line { display: flex; }
+      .lm-advice-text { font-size: 12.5px; }
+    }
+    /* a small window: the room between the bars scrolls, the record and the list keep at least 400 px */
+    @media (max-width: 1180px), (max-height: 820px) {
+      .stage { grid-template-rows: auto minmax(400px, 1fr); overflow-y: auto; }
+    }
+    @media (max-width: 1240px) {
+      .topbar { flex-wrap: wrap; }
+      .brand .version { display: none; }
+    }
+    @media (max-width: 1120px) {
+      .bar { flex-wrap: wrap; }
+      .now { order: 10; flex-basis: 100%; margin: 4px 0 0; }
+      body.view-large .bar .now { order: 10; }
+      .bar .spacer { flex: 1 1 auto; }
+    }
+    @media (min-width: 1121px) { .bar .spacer { display: none; } }
+    @media (max-width: 880px) {
+      .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(320px, 1fr); gap: 18px; padding: 16px; overflow-y: auto; }
+      .deck { height: min(60vw, 42vh); }
+      .side { width: 100%; }
+      .lm-cards { grid-template-columns: minmax(0, 1fr); }
+      .topbar, .bar { padding-left: 16px; padding-right: 16px; }
+      #trimBox .seg-value em, #levelBox .seg-value em { display: none; }
+    }
+
+    /* ---------- the LUFS meter (LUFS Meter 1.1.0, built in): band on top of the large view ---------- */
+    .lm-source { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    #lmInput { width: 210px; min-width: 0; flex: 0 1 auto; padding: 9px 12px; font-size: 13px; }
+    #lmPair { width: auto; flex: none; padding: 9px 12px; font-size: 13px; }
+    .toggle-switch { width: 46px; height: 24px; flex: none; border-radius: 999px; border: 1px solid #3a3f45; background: #1a1d20; padding: 2px; cursor: pointer;
+                     display: flex; align-items: center; justify-content: flex-start; transition: background .15s, border-color .15s; }
+    .toggle-switch.on { justify-content: flex-end; background: #f2f2f2; border-color: #f2f2f2; }
+    .toggle-dot { width: 18px; height: 18px; border-radius: 50%; background: #7d8287; }
+    .toggle-switch.on .toggle-dot { background: #0d0f11; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+    .seg-box .seg.text { width: auto; padding: 0 14px; font-size: 13px; }
+    .seg-box.small { height: 30px; border-radius: 8px; }
+    .seg-box.small .seg:first-child { border-radius: 7px 0 0 7px; }
+    .seg-box.small .seg:last-child { border-radius: 0 7px 7px 0; }
+    .seg-box.small .seg.text { padding: 0 11px; font-size: 12px; }
+    .link { padding: 0; border: 0; background: none; color: #8e9297; font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+    .link:hover { color: #fff; }
+
+    .lm-band { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
+    .lm-notice { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid #2c3035; border-radius: var(--r-panel); background: #111315; }
+    .lm-notice.error { border-color: #5a2a26; }
+    .lm-hint { flex: 1 1 auto; color: #9aa0a6; font-size: 12.5px; line-height: 1.45; }
+    .lm-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+    .lm-card { min-width: 0; border: 1px solid #24282c; border-radius: var(--r-card); background: rgba(14, 16, 18, .92); padding: 12px 16px; }
+    .lm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 16px; }
+    .lm-head .eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lm-read { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 4px 0 8px; }
+    .lm-big { display: flex; align-items: baseline; gap: 8px; flex: none; }
+    .lm-big strong { font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+    .lm-big em { font-style: normal; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .lm-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .lm-chips .chip { height: 22px; padding: 0 9px; font-size: 11px; color: #9aa0a6; }
+    .chip.clip { border-color: #ff5a4d; background: #ff5a4d; color: #1a0503; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .lv-meter { display: grid; gap: 6px; padding: 10px 12px 4px; border: 1px solid #24282c; border-radius: 10px; background: #0c0d0f; }
+    .lv-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 70px; align-items: center; gap: 8px; }
+    .lv-ch { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: #8e9297; }
+    .lv-bar { position: relative; height: 9px; border-radius: 3px; background: #1d2024; overflow: hidden; }
+    .lv-bar i { position: absolute; inset: 0; background: linear-gradient(to right, #45F862 0, #45F862 70%, #f2d14b 70%, #f2d14b 90%, #ff5a4d 90%);
+                clip-path: inset(0 calc(100% - var(--v, 0%)) 0 0); }
+    .lv-bar b { position: absolute; top: 0; bottom: 0; left: var(--v, 0%); width: 2px; margin-left: -1px; background: #f2f2f2; opacity: 0; }
+    .lv-bar b.show { opacity: .9; }
+    .lv-row.loud .lv-bar { height: 7px; overflow: visible; }
+    .lv-row.loud .lv-bar i { background: #9aa0a6; border-radius: 3px; }
+    .lv-bar b.target { top: -4px; bottom: -4px; background: #45F862; opacity: 1; border-radius: 1px; }
+    .lv-num { font-size: 10.5px; color: #8e9297; text-align: right; white-space: nowrap; }
+    .lv-num strong { font-size: 12px; font-weight: 650; color: #f2f2f2; }
+    .lv-scale { position: relative; height: 13px; font-size: 9px; color: #6f747a; }
+    .lv-scale span { position: absolute; top: 0; transform: translateX(-50%); }
+    .lv-scale span:last-child { transform: translateX(-100%); }
+
+    .lm-advice.ok { border-color: #1f5a2c; background: linear-gradient(180deg, rgba(18, 38, 26, .95), rgba(14, 16, 18, .92)); }
+    .lm-advice .lm-read { align-items: center; }
+    .lm-advice .lm-big strong { font-size: 48px; }
+    .lm-advice.wait .lm-big strong { color: #6f747a; }
+    .lm-advice.ok .lm-big strong { color: var(--green); }
+    .lm-advice-text { flex: 1 1 220px; min-width: 0; font-size: 13.5px; line-height: 1.4; color: #e2e4e6; }
+    .lm-advice-text b { color: #fff; }
+    .lm-progress { height: 4px; margin: 2px 0 6px; border-radius: 2px; background: #1d2024; overflow: hidden; }
+    .lm-progress i { display: block; height: 100%; width: var(--v, 0%); background: #45F862; transition: width .1s linear; }
+    .lm-measure { min-height: 32px; font-size: 11.5px; line-height: 1.4; color: #9aa0a6; }
+    .lm-measure.warn { color: #ffb02e; }
+    .lm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+    .lm-actions button.primary { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; font-size: 12.5px; }
+    .lm-actions .ico { width: 15px; height: 15px; }
+    .check { display: inline-flex; align-items: center; gap: 7px; color: #9aa0a6; font-size: 12px; cursor: pointer; }
+    .check input { accent-color: #45F862; }
+
+    .lm-kinds { display: grid; gap: 4px; margin-top: 8px; }
+    .lm-kind { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.4fr); gap: 8px; align-items: center; padding: 4px 8px; border: 1px solid #262a2f;
+               border-radius: 8px; background: #15171a; cursor: pointer; }
+    .lm-kind:hover { border-color: #4a4f55; }
+    .lm-kind.sel { border-color: #45F862; background: #12261a; }
+    .lm-kind .nm { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 650; color: #f2f2f2; }
+    .lm-kind .nm kbd { font: inherit; font-size: 10px; font-weight: 500; color: #6f747a; }
+    .lm-kind input { width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid #33383e; border-radius: 6px; background: #0c0d0f; color: #f2f2f2; font-size: 12px; outline: none; }
+    .lm-kind input:focus { border-color: #8a8a8a; }
+    .lm-kind .off { font-size: 10.5px; color: #8e9297; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* the meter's history: the second tab of the list */
+    .lm-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; display: grid; gap: 2px; align-content: start; }
+    .lm-row { display: grid; grid-template-columns: 50px minmax(90px, 1fr) 118px 84px 26px; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 8px; font-size: 12.5px; }
+    .lm-row:hover { background: #1a1d20; }
+    .lm-row .t { color: #6f747a; font-size: 11.5px; white-space: nowrap; }
+    .lm-row input { width: 100%; min-width: 0; padding: 4px 7px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #f2f2f2; font-size: 12.5px; outline: none; }
+    .lm-row input:hover { border-color: #33383e; }
+    .lm-row input:focus { border-color: #8a8a8a; background: #0c0d0f; }
+    .lm-row .k { color: #c8ccd1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lm-row .s { font-weight: 650; text-align: right; white-space: nowrap; }
+    .lm-row .s.ok { color: var(--green); }
+    .lm-row .x { width: 26px; height: 26px; padding: 0; border-radius: 50%; display: grid; place-items: center; border-color: transparent; background: transparent; color: #6f747a; }
+    .lm-row .x:hover { color: #fff; border-color: #3a3f45; }
+    .lm-row .x .ico { width: 12px; height: 12px; }
+    .list.history #rows, .list:not(.history) #lmRows, .list.history #output, .list:not(.history) #lmClear { display: none; }
+    body.view-mini .list-tabs { display: none; }
+
+    /* MIDI sheet and notes */
+    .overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); }
+    .sheet { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid #2a2e33; border-radius: var(--r-dialog); background: #111315;
+             box-shadow: 0 30px 80px rgba(0, 0, 0, .7); padding: 20px; display: grid; gap: 16px; }
+    .sheet-head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; }
+    .midi-rows { display: grid; gap: 8px; }
+    .midi-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #24282c; border-radius: var(--r-panel); background: #0d0f11; }
+    .midi-row .what { font-size: 13.5px; font-weight: 600; }
+    .midi-row .src { font-size: 12px; color: #9aa0a6; }
+    .midi-row.learning { border-color: var(--green); box-shadow: 0 0 16px rgba(69, 248, 98, .25); }
+    .midi-row.learning .src { color: #7dfa93; }
+    .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; font-size: 12.5px; color: #9aa0a6; }
+    .sheet-foot label { display: inline-flex; align-items: center; gap: 8px; }
+    .drop-hint { position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; border: 2px dashed rgba(69, 248, 98, .7); border-radius: 22px;
+                 background: rgba(0, 0, 0, .6); color: #f2f2f2; font-size: 18px; font-weight: 600; pointer-events: none; }
+    .toasts { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 80; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+    body.view-mini .toasts { top: 12px; bottom: auto; }
+    .toast { display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 32px)); padding: 11px 18px 11px 13px; border-radius: 14px;
+             background: rgba(28, 31, 34, .94); border: 1px solid #33383e; color: #f2f2f2; font-size: 13.5px; line-height: 1.4;
+             box-shadow: 0 16px 40px rgba(0, 0, 0, .55); backdrop-filter: blur(16px); pointer-events: auto; animation: toast-in .18s ease-out; }
+    .toast.out { opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+    .toast .badge { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #0d0f11; background: var(--green); }
+    .toast.error .badge { background: #ff6b5f; }
+    .toast.info .badge { background: #9aa0a6; }
+  </style>
+</head>
+<body class="view-large">
+  <input id="folder" type="file" webkitdirectory multiple hidden>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-disc"></span><h1>Jam Player</h1><span class="version" id="version"></span></div>
+    <div class="tools">
+      <div class="lm-source" title="LUFS meter: the audio input it measures">
+        <select id="lmInput" aria-label="Audio input of the LUFS meter"></select>
+        <select id="lmPair" aria-label="Channels" title="The channels to measure – on the Nano 1/2 are the dry guitar signal, 3/4 its sound" hidden></select>
+        <div id="lmToggle" class="toggle-switch" title="LUFS meter on / off" role="switch" aria-label="LUFS meter"><div class="toggle-dot"></div></div>
+      </div>
+      <div id="lmProfileBox" class="seg-box" role="group" aria-label="Where you play">
+        <button class="seg text" data-profile="quiet" title="Quiet: at home, about 60–75 dB at your ears (P switches)">Quiet</button>
+        <button class="seg text" data-profile="rehearsal" title="Rehearsal: loud with the band, about 95–105 dB at your ears (P switches)">Rehearsal</button>
+      </div>
+      <span class="tool-sep"></span>
+      <button id="pick" class="icon-btn" title="Choose the folder with your jam tracks" aria-label="Choose a folder"><span class="ico" style="--icon: var(--ico-folder)"></span></button>
+      <button id="midiBtn" class="icon-btn" title="MIDI: previous / play / next from a MIDI controller" aria-label="MIDI"><span class="ico" style="--icon: var(--ico-midi)"></span></button>
+      <span class="tool-sep"></span>
+      <button id="toMini" class="icon-btn" title="Mini player" aria-label="Mini player"><span class="ico" style="--icon: var(--ico-mini)"></span></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- The LUFS meter (LUFS Meter 1.1.0): measures the Nano's USB sound and suggests by how many dB a preset should change -->
+    <section class="lm-band" aria-label="LUFS meter">
+      <div id="lmNotice" class="lm-notice"><div id="lmNoticeText" class="lm-hint"></div><button id="lmNoticeStart" class="primary btn-small">Switch on</button></div>
+      <div class="lm-cards">
+        <div class="lm-card">
+          <div class="lm-head"><span class="eyebrow" title="The loudness of the last three seconds">LUFS meter · short-term 3 s</span></div>
+          <div class="lm-read">
+            <div class="lm-big"><strong id="lmSt">–</strong><em>LUFS</em></div>
+            <div class="lm-chips">
+              <span class="chip" title="The loudness of the last 400 ms">Momentary <b id="lmMom">–</b></span>
+              <span class="chip" title="The loudness of this measurement: everything played since it started, gated as in ITU-R BS.1770">Integrated <b id="lmInt">–</b></span>
+              <span class="chip" title="The highest peak of this measurement (sample peak)">Peak <b id="lmPeak">–</b> dBFS</span>
+              <span id="lmClip" class="chip clip" hidden>Clip</span>
+            </div>
+          </div>
+          <div class="lv-meter">
+            <div class="lv-row"><span class="lv-ch">L</span><div class="lv-bar"><i id="lmBarL"></i><b id="lmHoldL"></b></div><span class="lv-num"><strong id="lmNumL">–</strong> dB</span></div>
+            <div class="lv-row"><span class="lv-ch">R</span><div class="lv-bar"><i id="lmBarR"></i><b id="lmHoldR"></b></div><span class="lv-num"><strong id="lmNumR">–</strong> dB</span></div>
+            <div class="lv-row loud" title="Short-term loudness; the green mark is the target of the chosen sound"><span class="lv-ch">Loud</span><div class="lv-bar"><i id="lmBarLoud"></i><b id="lmTargetMark" class="target"></b></div><span class="lv-num"><strong id="lmLoudNum">–</strong> LUFS</span></div>
+            <div class="lv-row"><span></span><div id="lmScale" class="lv-scale"></div><span></span></div>
+          </div>
+        </div>
+        <div id="lmAdvice" class="lm-card lm-advice wait">
+          <div class="lm-head"><span id="lmAdviceHead" class="eyebrow">Suggestion</span></div>
+          <div class="lm-read">
+            <div class="lm-big"><strong id="lmAdviceNum">–</strong><em id="lmAdviceUnit">dB</em></div>
+            <div id="lmAdviceText" class="lm-advice-text"></div>
+          </div>
+          <div class="lm-progress"><i id="lmProgress"></i></div>
+          <div id="lmMeasureText" class="lm-measure"></div>
+          <div class="lm-actions">
+            <button id="lmRestart" class="primary" title="Starts a new measurement; a finished one goes into the history (N)"><span class="ico" style="--icon: var(--ico-restart)"></span>New measurement</button>
+            <label class="check" title="After three seconds without playing, the next note starts a new measurement – for going through the presets one after another"><input id="lmAutoNew" type="checkbox"> New after a pause</label>
+            <button id="lmTakeTarget" class="link" hidden></button>
+          </div>
+        </div>
+        <div id="lmKindsCard" class="lm-card">
+          <div class="lm-head"><span class="eyebrow">Sound and dynamics</span><button id="lmResetTargets" class="link" title="Back to Clean at −20 LUFS and the suggested steps">Reset</button></div>
+          <div id="lmKinds" class="lm-kinds"></div>
+        </div>
+      </div>
+    </section>
+    <section class="deck" aria-hidden="true">
+      <div class="turntable">
+      <div class="platter">
+        <div id="record" class="record">
+          <div id="label" class="label"><div id="labelArt" class="label-art"></div><div class="label-text"><b id="labelTitle"></b><span id="labelFolder"></span><i>33⅓</i></div></div>
+          <div class="spindle"></div>
+        </div>
+        <div class="sheen"></div>
+      </div>
+      <!-- tonearm: pivot at (20, 12) of 40 x 110 -->
+      <svg id="arm" class="arm" viewBox="0 0 40 110">
+        <defs>
+          <linearGradient id="armMetal" x1="0" x2="1"><stop offset="0" stop-color="#8d9298"/><stop offset=".5" stop-color="#e9ecef"/><stop offset="1" stop-color="#7c8187"/></linearGradient>
+          <radialGradient id="armBase" cx=".4" cy=".35"><stop offset="0" stop-color="#3a3e43"/><stop offset="1" stop-color="#16181a"/></radialGradient>
+        </defs>
+        <rect x="16.2" y="0.5" width="7.6" height="6.5" rx="1.6" fill="#2b2e32" stroke="#4a4e53" stroke-width=".5"/>
+        <circle cx="20" cy="12" r="9.5" fill="url(#armBase)" stroke="#3c4045" stroke-width=".6"/>
+        <circle cx="20" cy="12" r="4.2" fill="#0e0f10" stroke="#5b6066" stroke-width=".6"/>
+        <path d="M20 12 L19.2 70 Q18.9 82 15.6 91" fill="none" stroke="url(#armMetal)" stroke-width="2.1" stroke-linecap="round"/>
+        <g transform="rotate(22 15.6 91)">
+          <rect x="12.6" y="89.5" width="6" height="12" rx="1.2" fill="#2a2d31" stroke="#5b6066" stroke-width=".5"/>
+          <rect x="13.6" y="99" width="4" height="3.4" rx=".6" fill="#45F862" opacity=".85"/>
+          <path d="M18.6 92 l3.2 -1.4" stroke="#9aa0a6" stroke-width=".9" stroke-linecap="round"/>
+        </g>
+        <circle cx="20" cy="12" r="1.5" fill="#cfd3d7"/>
+      </svg>
+      </div>
+    </section>
+    <section class="side">
+      <div class="now-big">
+        <div id="bigCount" class="eyebrow"></div>
+        <h2 id="bigTitle"></h2>
+        <div id="bigSub" class="big-sub"></div>
+        <div id="bigChips" class="chips"></div>
+        <div id="emptyActions" class="empty-actions" hidden>
+          <button id="pickBig" class="primary">Choose folder</button>
+          <p>Every track is measured once and played at one loudness, so you never touch a volume between two songs. Drop a folder here, too.</p>
+        </div>
+      </div>
+      <div id="listHome" class="list-home"></div>
+    </section>
+  </main>
+
+  <div id="list" class="list">
+    <div class="list-head">
+      <div id="listTabs" class="seg-box small list-tabs" role="tablist" aria-label="List">
+        <button class="seg text on" data-tab="tracks" role="tab" title="The tracks of the folder">Tracks</button>
+        <button class="seg text" data-tab="history" role="tab" title="The finished measurements of the LUFS meter">History</button>
+      </div>
+      <div class="list-title"><h2 id="listTitle" class="dlg-title"></h2><div id="listSub" class="list-sub"></div></div>
+      <select id="output" aria-label="Output" hidden></select>
+      <button id="lmClear" class="link">Clear</button>
+    </div>
+    <div id="rows" class="rows"></div>
+    <div id="lmRows" class="lm-rows"></div>
+  </div>
+
+  <footer class="bar">
+    <button id="miniDisc" class="mini-disc mini-only" title="Large view" aria-label="Large view"><span id="miniRecord" class="mini-record"><span id="miniLabel" class="mini-label"></span></span></button>
+    <button id="pickMini" class="icon-btn mini-only" title="Choose the folder with your jam tracks" aria-label="Choose a folder"><span class="ico" style="--icon: var(--ico-folder)"></span></button>
+    <span class="tool-sep mini-only"></span>
+    <div class="seg-box" role="group" aria-label="Player">
+      <button id="prev" class="seg" title="Previous track (←)" aria-label="Previous track"><span class="ico" style="--icon: var(--ico-track-prev)"></span></button>
+      <button id="play" class="seg wide" title="Play / pause (Space)" aria-label="Play or pause"><span class="ico" style="--icon: var(--ico-play)"></span></button>
+      <button id="next" class="seg" title="Next track (→)" aria-label="Next track"><span class="ico" style="--icon: var(--ico-track-next)"></span></button>
+    </div>
+    <div class="now">
+      <div class="title-line"><span id="title"></span><span id="info" class="info"></span></div>
+      <div class="scrub"><span id="at" class="time"></span><div id="seek" class="seek" title="Click to jump"><i id="seekFill"></i></div><span id="total" class="time"></span></div>
+    </div>
+    <span class="spacer"></span>
+    <div id="trimBox" class="seg-box" role="group" aria-label="This track's own correction">
+      <button id="trimDown" class="seg sign" aria-label="This track quieter">−</button>
+      <button id="trimClear" class="seg-value" aria-label="Clear this track's correction"><strong id="trim"></strong><em>dB · track</em></button>
+      <button id="trimUp" class="seg sign" aria-label="This track louder">+</button>
+    </div>
+    <div id="levelBox" class="seg-box" role="group" aria-label="Level of the tracks">
+      <button id="levelDown" class="seg sign" aria-label="Tracks quieter">−</button>
+      <span class="seg-value"><strong id="level"></strong><em>LUFS · all</em></span>
+      <button id="levelUp" class="seg sign" aria-label="Tracks louder">+</button>
+    </div>
+    <span class="tool-sep"></span>
+    <button id="repeat" class="icon-btn" title="Repeat the track" aria-label="Repeat"><span class="ico" style="--icon: var(--ico-repeat)"></span></button>
+    <button id="listBtn" class="icon-btn mini-only" title="Track list" aria-label="Track list"><span class="ico" style="--icon: var(--ico-list)"></span></button>
+    <button id="midiMini" class="icon-btn mini-only" title="MIDI" aria-label="MIDI"><span class="ico" style="--icon: var(--ico-midi)"></span></button>
+    <button id="toLarge" class="icon-btn mini-only" title="Large view" aria-label="Large view"><span class="ico" style="--icon: var(--ico-large)"></span></button>
+  </footer>
+  <div id="miniHome" class="mini-home"></div>
+
+  <div id="midiOverlay" class="overlay" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="midiTitle">
+      <div class="sheet-head">
+        <div><h2 id="midiTitle" class="dlg-title">MIDI control</h2><div id="midiStatus" class="dlg-sub"></div></div>
+        <button id="midiClose" class="dlg-close" aria-label="Close"><span class="ico" style="--icon: var(--ico-close)"></span></button>
+      </div>
+      <div id="midiRows" class="midi-rows"></div>
+      <div class="sheet-foot">
+        <label>Input <select id="midiInput"></select></label>
+        <button id="midiDefaults" class="btn-small" title="Footswitches 2, 7 and 8 of the Nano Cortex Controller in looper mode (CC 102, 107, 108 on channel 16)">Controller defaults</button>
+      </div>
+    </div>
+  </div>
+  <div id="dropHint" class="drop-hint" hidden>Drop the folder to play it</div>
+  <div id="toasts" class="toasts"></div>
+
+  <!-- The loudness measurement runs in a worker (made from this text): a long track takes a second or more, and the
+       page stays smooth meanwhile. The maths is the Nano Cortex Editor's, unchanged. -->
+  <script id="loudnessWorker" type="text/js-worker">
+    'use strict';
+    const lufsOf = energy => (energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity);   // as in BS.1770
+
+    // Mean energy of blocks of different lengths
+    function blockEnergy(blocks) {
+      const seconds = blocks.reduce((sum, b) => sum + b.s, 0);
+      return seconds > 0 ? blocks.reduce((sum, b) => sum + b.e * b.s, 0) / seconds : 0;
+    }
+
+    // Gated as in BS.1770: 400 ms windows in 100 ms steps, without those below -70 LUFS and without those more than
+    // 10 LU below the rest (pauses and ringing notes do not pull it down).
+    function gatedLoudness(blocks) {
+      const windows = blocks.map((b, i) => blockEnergy(blocks.slice(Math.max(0, i - 3), i + 1)));
+      const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+      let kept = windows.filter(e => lufsOf(e) > -70);
+      if (!kept.length) return -Infinity;
+      const gate = lufsOf(mean(kept)) - 10;
+      kept = kept.filter(e => lufsOf(e) > gate);
+      return lufsOf(mean(kept));
+    }
+
+    // K-weighting of BS.1770 for a sample rate: [b0, b1, b2, a1, a2] of the shelf and of the high pass.
+    function kWeighting(rate) {
+      let k = Math.tan(Math.PI * 1681.974450955533 / rate);
+      let q = 0.7071752369554196;
+      const vh = Math.pow(10, 3.999843853973347 / 20), vb = Math.pow(vh, 0.4996667741545416);
+      let a0 = 1 + k / q + k * k;
+      const shelf = [(vh + vb * k / q + k * k) / a0, 2 * (k * k - vh) / a0, (vh - vb * k / q + k * k) / a0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0];
+      k = Math.tan(Math.PI * 38.13547087602444 / rate);
+      q = 0.5003270373238773;
+      a0 = 1 + k / q + k * k;
+      return [shelf, [1, -2, 1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0]];
+    }
+
+    // A second-order high pass (Butterworth) for a sample rate: [b0, b1, b2, a1, a2].
+    function highPass(rate, hz) {
+      const w = 2 * Math.PI * hz / rate, cos = Math.cos(w), alpha = Math.sin(w) / Math.SQRT2;
+      const a0 = 1 + alpha;
+      return [(1 + cos) / 2 / a0, -(1 + cos) / a0, (1 + cos) / 2 / a0, -2 * cos / a0, (1 - alpha) / a0];
+    }
+
+    // Loudness of a decoded track (its channels at a sample rate): lufs as the standard has it, play as it counts
+    // against a guitar (see JAM_BASS_HZ in the page), and its peak. A mono track is heard from both speakers: twice the energy.
+    function trackLoudness({ rate, channels, bassHz, bassUsualDb, bassMostDb }) {
+      const hop = Math.round(rate / 10);
+      const count = Math.floor(channels[0].length / hop);
+      const energy = new Float64Array(count), noBass = new Float64Array(count);
+      const [s, h] = kWeighting(rate);
+      const c = highPass(rate, bassHz);
+      let peak = 0;
+      for (let ch = 0; ch < channels.length; ch++) {
+        const data = channels[ch];
+        let s1 = 0, s2 = 0, h1 = 0, h2 = 0, c1 = 0, c2 = 0;   // filter states (transposed direct form II)
+        for (let block = 0, i = 0; block < count; block++) {
+          let sum = 0, cut = 0;
+          for (const end = i + hop; i < end; i++) {
+            const x = data[i];
+            const a = x < 0 ? -x : x;
+            if (a > peak) peak = a;
+            const y = s[0] * x + s1;
+            s1 = s[1] * x - s[3] * y + s2;
+            s2 = s[2] * x - s[4] * y;
+            const z = h[0] * y + h1;
+            h1 = h[1] * y - h[3] * z + h2;
+            h2 = h[2] * y - h[4] * z;
+            sum += z * z;
+            const w = c[0] * z + c1;
+            c1 = c[1] * z - c[3] * w + c2;
+            c2 = c[2] * z - c[4] * w;
+            cut += w * w;
+          }
+          energy[block] += sum / hop;
+          noBass[block] += cut / hop;
+        }
+      }
+      const both = channels.length === 1 ? 2 : 1;
+      const gated = list => gatedLoudness(Array.from(list, e => ({ e: e * both, s: 0.1 })));
+      const lufs = gated(energy);
+      return { lufs, play: Math.max(gated(noBass) + bassUsualDb, lufs - bassMostDb), peak };
+    }
+
+    onmessage = event => postMessage({ id: event.data.id, ...trackLoudness(event.data) });
+  </script>
+  <script>
+    'use strict';
+    const APP_VERSION = '1.2.0';
+    const $ = id => document.getElementById(id);
+    // The Mac app's bridge (mac-app/preload.js): folders through macOS, Apple Lossless / AIFF / CAF through afconvert,
+    // the window size of the mini player. In Chrome it is missing and the page does it all itself.
+    const host = window.jamHost || null;
+    if (host) document.documentElement.classList.add('app');
+    $('version').textContent = APP_VERSION;
+
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    async function waitUntil(test, timeoutMs) {
+      const end = Date.now() + timeoutMs;
+      while (!test()) {
+        if (Date.now() > end) return false;
+        await wait(100);
+      }
+      return true;
+    }
+    const log = message => console.log('Jam Player: ' + message);
+    function toast(text, kind = 'ok', ms = 3600) {
+      const el = document.createElement('div');
+      el.className = 'toast ' + kind;
+      el.innerHTML = '<span class="badge">' + (kind === 'error' ? '!' : kind === 'info' ? 'i' : '✓') + '</span><span></span>';
+      el.lastChild.textContent = text;
+      $('toasts').appendChild(el);
+      setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
+    }
+    const toDb = amplitude => (amplitude > 0 ? 20 * Math.log10(amplitude) : -Infinity);
+    const dbText = (db, signed = false) => {
+      if (!Number.isFinite(db)) return '–';
+      const value = Math.abs(db) < 0.05 ? 0 : db;
+      return (signed && value > 0 ? '+' : '') + value.toFixed(1).replace('-', '−');
+    };
+
+    // ---- Jam tracks ----
+    // Choose a folder: every track is measured once (integrated loudness, ITU-R BS.1770 - with its bass counted less,
+    // see JAM_BASS_HZ) and played with the gain that puts it on one level - so the guitar sits on top of every track
+    // without touching a volume. Nothing is changed in the files.
+    const JAM_STORE = 'jamPlayer';   // { view, list, target, repeat, output, cache: { "name|size|modified": [lufs, peak, 1 if converted, play] },
+                                     //   trim: { "folder/file name": dB } }
+    // What the browser reads itself, and what only macOS reads: Apple Lossless (in .m4a, like AAC), AIFF and CAF. The
+    // Mac app has macOS turn those into WAV for the moment they are measured or played (mac-app/jam.js).
+    const JAM_TYPES = /\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|mp4|webm|aif|aiff|aifc|caf)$/i;
+    const CONVERTIBLE = /\.(m4a|m4b|mp4|aif|aiff|aifc|caf)$/i;
+    const IMAGE_TYPES = /\.(jpe?g|png|webp|gif)$/i;
+    const NANO_AUDIO = /nano\s*cortex|neural\s*dsp/i;
+    const JAM_TARGET_DB = -21;           // the level all tracks play at, until changed: as in the editor (2 LU below a Drive preset at -19)
+    const JAM_TARGET_MIN = -40, JAM_TARGET_MAX = -8;
+    const JAM_CEILING_DB = -1;           // a track's peaks stay below it
+    const JAM_TRIM_DB = 12;              // a track's own correction reaches this far either way
+    // Against a guitar the bass of a track counts less than LUFS has it: it does not cover the guitar. Of two tracks at
+    // the same LUFS the one with less bass has more sound where the guitar plays, and seems louder. The tracks are
+    // therefore matched on their loudness without the bass: the K-weighted sound through a high pass (second order,
+    // -3 dB at JAM_BASS_HZ, -12 dB an octave below), plus what the bass adds to a usual full mix - such a mix keeps
+    // its LUFS value, a track with little bass counts as louder, one with much bass as quieter.
+    const JAM_BASS_HZ = 200;
+    const JAM_BASS_USUAL_DB = 1.4;
+    const JAM_BASS_MOST_DB = 3;          // a track of little else than bass is not raised further than this
+    const JAM_BASS_NOTE_DB = 0.5;        // from this difference on the track list says so
+    const jamStore = { view: 'large', list: true, target: JAM_TARGET_DB, repeat: false, output: '', cache: {}, trim: {} };
+    try {
+      const saved = JSON.parse(localStorage.getItem(JAM_STORE) || '{}');
+      if (Number.isFinite(saved.target)) jamStore.target = clamp(saved.target, JAM_TARGET_MIN, JAM_TARGET_MAX);
+      if (saved.view === 'mini') jamStore.view = 'mini';
+      if (saved.list === false) jamStore.list = false;
+      jamStore.repeat = Boolean(saved.repeat);
+      if (typeof saved.output === 'string') jamStore.output = saved.output;
+      if (saved.cache && typeof saved.cache === 'object') jamStore.cache = saved.cache;
+      if (saved.trim && typeof saved.trim === 'object') {
+        Object.entries(saved.trim).forEach(([path, db]) => { if (Number.isFinite(db) && db) jamStore.trim[path] = clamp(db, -JAM_TRIM_DB, JAM_TRIM_DB); });
+      }
+    } catch (e) { /* storage unavailable */ }
+    function saveJamStore() {
+      const keys = Object.keys(jamStore.cache);
+      keys.slice(0, Math.max(0, keys.length - 600)).forEach(key => delete jamStore.cache[key]);   // the oldest go
+      const trims = Object.keys(jamStore.trim);
+      trims.slice(0, Math.max(0, trims.length - 2000)).forEach(path => delete jamStore.trim[path]);
+      try { localStorage.setItem(JAM_STORE, JSON.stringify(jamStore)); } catch (e) { /* storage unavailable */ }
+    }
+
+    // A file of the folder, wherever it comes from: the browser's folder chooser or a drop (a File), or the Mac app's
+    // listing (streamed from its jamfile:// address - the player starts at once, nothing big goes through the app's
+    // messages). { name, rel: "folder/…/name", size, modified, slice(a, b), bytes(), file or url, path: for the Mac
+    // app's conversion, or '' }
+    function fromFile(file, rel) {
+      const path = host && host.pathOf ? host.pathOf(file) || '' : '';
+      return { name: file.name, rel: rel || file.webkitRelativePath || file.name, size: file.size, modified: file.lastModified, path, file,
+        slice: (a, b) => file.slice(a, b).arrayBuffer(), bytes: () => file.arrayBuffer() };
+    }
+    const fetchBytes = async (url, init) => {
+      const reply = await fetch(url, init);
+      if (reply.status === 416) return new ArrayBuffer(0);
+      if (!reply.ok) throw new Error('not read (' + reply.status + ')');
+      return reply.arrayBuffer();
+    };
+    function fromEntry(entry) {
+      return { name: entry.name, rel: entry.rel, size: entry.size, modified: entry.modified, path: entry.abs, url: entry.url,
+        slice: (a, b) => (b > a ? fetchBytes(entry.url, { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }) : Promise.resolve(new ArrayBuffer(0))),
+        bytes: () => fetchBytes(entry.url) };
+    }
+
+    // tracks: { src, name, key, path, lufs, play, peak, convert, error, cover, tags } - lufs null until measured;
+    // play: the loudness that counts against a guitar (see JAM_BASS_HZ); convert: macOS has to read it;
+    // cover: undefined until looked for, then null or { url }; images: the folder's pictures, for covers
+    // url: what the player plays; loading / intent: a track is being made ready, and whether it is to play then
+    const jam = { tracks: [], images: [], folder: '', index: -1, audio: null, ctx: null, gain: null, url: '', decoder: null, measuring: 0, run: 0, load: 0,
+      loading: false, intent: false, listTab: 'tracks', outputs: [], outputsKey: '', sink: '', covers: [], rowsFor: null, scrolledTo: -1, armAngle: NaN };
+
+    const jamTarget = () => jamStore.target;
+    const jamTrack = () => jam.tracks[jam.index] || null;
+    const jamConverter = track => Boolean(host && track.src.path && CONVERTIBLE.test(track.src.name));
+
+    // A track's own correction in dB, set by ear. Equal loudness is not equal balance against a guitar: of two tracks
+    // at the same LUFS the one with more of its sound in the guitar's range (and less in the bass) covers it more.
+    // Kept by folder and file name, so it stays when the file is bounced again.
+    const jamTrim = track => (track && jamStore.trim[track.path]) || 0;
+    // How much louder (+) or quieter (-) a track plays than its LUFS alone would have it, for its bass.
+    const jamBass = track => (track && Number.isFinite(track.lufs) && Number.isFinite(track.play) ? track.lufs - track.play : 0);
+
+    // Gain for a track in dB, and whether its peaks cut it short.
+    function jamGain(track) {
+      if (!track || !Number.isFinite(track.lufs)) return { db: 0, limited: false };
+      const wanted = jamTarget() + jamTrim(track) - track.play;
+      const most = JAM_CEILING_DB - toDb(track.peak || 1);
+      return { db: Math.min(wanted, most), limited: wanted > most + 0.05 };
+    }
+
+    function jamApplyGain() {
+      if (jam.gain) jam.gain.gain.value = Math.pow(10, jamGain(jamTrack()).db / 20);
+    }
+
+    // The address of a WAV of a track the browser cannot read (Mac app only: macOS converts it once per run and keeps it).
+    async function jamConverted(track) {
+      if (!jamConverter(track)) return '';
+      const reply = await host.convert(track.src.path);
+      if (!reply || !reply.url) log('"' + track.name + '" not converted' + (reply && reply.error ? ': ' + reply.error : ''));
+      return (reply && reply.url) || '';
+    }
+
+    // The measuring worker: a decoded track goes there and comes back as { lufs, play, peak }.
+    const measurer = { worker: null, next: 0, waiting: new Map() };
+    function measureBuffer(buffer) {
+      if (!measurer.worker) {
+        measurer.worker = new Worker(URL.createObjectURL(new Blob([$('loudnessWorker').textContent], { type: 'text/javascript' })));
+        measurer.worker.onmessage = event => {
+          const done = measurer.waiting.get(event.data.id);
+          measurer.waiting.delete(event.data.id);
+          if (done) done(event.data);
+        };
+        measurer.worker.onerror = event => {
+          log('measuring failed (' + (event.message || 'worker') + ')');
+          measurer.waiting.forEach(done => done(null));
+          measurer.waiting.clear();
+          measurer.worker = null;
+        };
+      }
+      const id = ++measurer.next;
+      const channels = [];
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) channels.push(buffer.getChannelData(ch));
+      const message = { id, rate: buffer.sampleRate, channels, bassHz: JAM_BASS_HZ, bassUsualDb: JAM_BASS_USUAL_DB, bassMostDb: JAM_BASS_MOST_DB };
+      return new Promise(resolve => {
+        measurer.waiting.set(id, resolve);
+        try { measurer.worker.postMessage(message, channels.map(data => data.buffer)); }   // handed over, not copied
+        catch (err) { measurer.worker.postMessage(message); }
+      });
+    }
+
+    // (one measurement per track at a time: the list and the player may both ask for it)
+    function jamMeasure(track) {
+      if (Number.isFinite(track.lufs) || track.error) return Promise.resolve();
+      if (!track.pending) track.pending = jamMeasureNow(track).finally(() => { track.pending = null; });
+      return track.pending;
+    }
+
+    async function jamMeasureNow(track) {
+      if (!jam.decoder) jam.decoder = new OfflineAudioContext(2, 1, 48000);
+      let buffer = null, why = '';
+      if (!track.convert) {
+        try { buffer = await jam.decoder.decodeAudioData(await track.src.bytes()); } catch (err) { why = (err && err.message) || 'not decoded'; }
+      }
+      if (!buffer && jamConverter(track)) {   // not the browser's: macOS reads it
+        const url = await jamConverted(track);
+        try { if (url) buffer = await jam.decoder.decodeAudioData(await fetchBytes(url)); } catch (err) { why = (err && err.message) || 'not decoded'; }
+        track.convert = Boolean(buffer);
+      }
+      const silent = buffer && !buffer.length;
+      const result = buffer && !silent ? await measureBuffer(buffer) : null;
+      if (result && Number.isFinite(result.lufs) && Number.isFinite(result.play)) {
+        track.lufs = Math.round(result.lufs * 100) / 100;
+        track.play = Math.round(result.play * 100) / 100;
+        track.peak = Math.round(result.peak * 1000) / 1000;
+        jamStore.cache[track.key] = [track.lufs, track.peak, track.convert ? 1 : 0, track.play];
+        saveJamStore();
+        return;
+      }
+      track.error = silent || result ? 'silent' : buffer ? 'not measured' : CONVERTIBLE.test(track.src.name) && !host ? 'only the Mac app reads this (Apple Lossless, AIFF)' : 'not readable';
+      log('"' + track.name + '" ' + track.error + (why ? ' (' + why + ')' : ''));
+    }
+
+    // Measures what is not measured yet, one track after the other (the one that plays first).
+    async function jamMeasureAll() {
+      const run = ++jam.run;
+      for (;;) {
+        const current = jamTrack();
+        const next = current && !Number.isFinite(current.lufs) && !current.error ? current
+          : jam.tracks.find(track => !Number.isFinite(track.lufs) && !track.error);
+        if (!next || run !== jam.run) break;
+        jam.measuring = jam.tracks.filter(track => !Number.isFinite(track.lufs) && !track.error).length;
+        renderJam();
+        await jamMeasure(next);
+        if (run !== jam.run) return;
+        if (next === jamTrack()) jamApplyGain();
+        await wait(10);   // the window stays usable between two tracks
+      }
+      if (run === jam.run) { jam.measuring = 0; renderJam(); }
+    }
+
+    // The files of a chosen folder: its audio files by name (and its pictures, for the covers).
+    function jamSetFiles(sources, folderName) {
+      const visible = sources.filter(src => !src.name.startsWith('.') && !src.rel.split('/').some(part => part.startsWith('.')));
+      const list = visible.filter(src => JAM_TYPES.test(src.name));
+      if (!list.length) { toast('No audio files in this folder (mp3, m4a, wav, flac, ogg, aiff).', 'info'); return; }
+      list.sort((a, b) => a.rel.localeCompare(b.rel, undefined, { numeric: true, sensitivity: 'base' }));
+      jamStop();
+      jam.covers.forEach(url => URL.revokeObjectURL(url));
+      jam.covers = [];
+      jam.folder = folderName || list[0].rel.split('/')[0] || 'Jam tracks';
+      jam.images = visible.filter(src => IMAGE_TYPES.test(src.name));
+      jam.tracks = list.map(src => {
+        const key = src.name + '|' + src.size + '|' + src.modified;
+        const cached = jamStore.cache[key];
+        const known = Boolean(cached && Number.isFinite(cached[3]));   // (measured before "play" existed: once more)
+        return { src, key, path: src.rel, name: src.name.replace(/\.[^.]+$/, ''), lufs: known ? cached[0] : null,
+          play: known ? cached[3] : null, peak: known ? cached[1] : null, convert: Boolean(cached && cached[2]), error: '', cover: undefined, tags: {} };
+      });
+      jam.index = 0;
+      log(jam.tracks.length + ' tracks from "' + jam.folder + '"');
+      jamLoad(0, false);
+      jamMeasureAll();
+    }
+
+    // The player: an audio element through a gain into the chosen output.
+    function jamPlayer() {
+      if (jam.audio) return jam.audio;
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.crossOrigin = 'anonymous';   // the Mac app's jamfile:// files reach the gain only when asked for this way (else: silence)
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const gain = ctx.createGain();
+      ctx.createMediaElementSource(audio).connect(gain);
+      gain.connect(ctx.destination);
+      Object.assign(jam, { audio, ctx, gain });
+      audio.addEventListener('ended', () => { if (jamStore.repeat) { audio.currentTime = 0; audio.play().catch(() => {}); } else jamStep(1, true); });
+      ['play', 'pause', 'loadedmetadata', 'emptied'].forEach(type => audio.addEventListener(type, renderJam));
+      audio.addEventListener('timeupdate', renderJamTime);
+      audio.addEventListener('error', () => {
+        const track = jamTrack();
+        // (only an error of what plays now: one of the source just taken away can arrive after the next was set)
+        if (!track || !audio.error || !jam.url || audio.getAttribute('src') !== jam.url) return;
+        track.error = 'not playable';
+        renderJam();
+      });
+      jamOutputs();
+      return audio;
+    }
+
+    // Where the tracks are heard: the output chosen last time, else the Nano Cortex if it is one (it mixes the tracks
+    // with the guitar), else the computer's own.
+    async function jamOutputs() {
+      if (!jam.ctx || !jam.ctx.setSinkId || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.label && d.deviceId !== 'communications');
+        jam.outputs = all.filter(d => d.deviceId !== 'default');
+        const wanted = jam.outputs.find(d => d.label === jamStore.output) || (jamStore.output ? null : jam.outputs.find(d => NANO_AUDIO.test(d.label)));
+        await jam.ctx.setSinkId(wanted ? wanted.deviceId : '');
+        jam.sink = wanted ? wanted.deviceId : '';
+      } catch (err) {
+        log('output not set (' + err.message + ')');
+      }
+      renderJam();
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => jamOutputs());
+
+    function jamStop() {
+      if (!jam.audio) return;
+      jam.audio.pause();
+      jam.audio.removeAttribute('src');
+      jam.audio.load();
+      if (jam.url.startsWith('blob:')) URL.revokeObjectURL(jam.url);
+      jam.url = '';
+    }
+
+    // Makes a track the current one. It is measured first if it is not yet (never played at an unknown level; and
+    // only then is it known whether macOS has to read it), then handed to the player.
+    async function jamLoad(index, play) {
+      const track = jam.tracks[index];
+      if (!track) return;
+      const audio = jamPlayer();
+      jamStop();
+      jam.index = index;
+      const load = ++jam.load;
+      Object.assign(jam, { loading: true, intent: Boolean(play) });
+      jamCover(track);
+      renderJam();
+      if (!Number.isFinite(track.lufs) && !track.error) {
+        jamMeasureAll();   // this one first
+        await waitUntil(() => Number.isFinite(track.lufs) || track.error || load !== jam.load, 180000);
+      }
+      if (load !== jam.load) return;   // another track was chosen meanwhile
+      let url = '';
+      if (!track.error) url = track.convert ? await jamConverted(track) : track.src.url || URL.createObjectURL(track.src.file);
+      if (load !== jam.load) { if (url.startsWith('blob:')) URL.revokeObjectURL(url); return; }
+      jam.loading = false;
+      if (!url) {
+        if (!track.error) track.error = 'not readable';
+        renderJam();
+        return;
+      }
+      jam.url = url;
+      audio.src = url;
+      jamApplyGain();
+      renderJam();
+      if (jam.intent) jamPlay();
+    }
+
+    async function jamPlay() {
+      const track = jamTrack();
+      if (!track) { if (!jam.tracks.length) jamPick(); return; }
+      const audio = jamPlayer();
+      if (!jam.url && !track.error) {   // still being measured or converted
+        await waitUntil(() => jam.url || track.error || track !== jamTrack(), 120000);
+        if (track !== jamTrack() || !jam.url) return;
+      }
+      if (track.error) return;
+      try {
+        if (jam.ctx.state === 'suspended') await jam.ctx.resume();
+        await audio.play();
+      } catch (err) {
+        if (err && err.name !== 'AbortError') toast('This track does not play: ' + (err.message || err), 'error');
+      }
+    }
+
+    // Stop: pause and back to the start of the track
+    function jamStop() {
+      if (jam.loading) { jam.intent = false; renderJam(); return; }
+      if (!jam.audio) return;
+      jam.audio.pause();
+      jam.audio.currentTime = 0;
+    }
+
+    function jamPlayPause() {
+      if (!jam.tracks.length) { jamPick(); return; }
+      if (jam.loading) { jam.intent = !jam.intent; renderJam(); return; }
+      if (jam.audio && !jam.audio.paused) jam.audio.pause();
+      else jamPlay();
+    }
+
+    // Next / previous track (previous: back to the start first if the track has played a little).
+    function jamStep(direction, play = null) {
+      if (!jam.tracks.length) return;
+      const audio = jamPlayer();
+      const playing = play !== null ? play : jam.loading ? jam.intent : !audio.paused;   // (while a track loads: what it is to do)
+      if (direction < 0 && audio.currentTime > 3) { audio.currentTime = 0; return; }
+      let index = jam.index;
+      for (let tries = 0; tries < jam.tracks.length; tries++) {   // tracks that cannot be read are skipped
+        index = (index + direction + jam.tracks.length) % jam.tracks.length;
+        if (!jam.tracks[index].error) break;
+      }
+      jamLoad(index, playing);
+    }
+
+    // ---- Folders: the browser's chooser, a dropped folder, or the Mac app's (which also reopens the last one) ----
+    async function jamPick() {
+      if (!host) { $('folder').value = ''; $('folder').click(); return; }
+      jamOpenListing(await host.pick());
+    }
+    function jamOpenListing(listing) {
+      if (!listing) return;
+      if (listing.error) { toast(listing.error, 'error'); return; }
+      jamSetFiles(listing.files.map(fromEntry), listing.name);
+    }
+    $('folder').addEventListener('change', e => { if (e.target.files.length) jamSetFiles(Array.from(e.target.files, file => fromFile(file))); });
+
+    // A dropped folder (or loose files): the Mac app lists it itself, the browser walks it.
+    async function droppedSources(items) {
+      const out = [];
+      const walk = async (entry, prefix) => {
+        if (entry.isFile) {
+          const file = await new Promise((resolve, reject) => entry.file(resolve, reject)).catch(() => null);
+          if (file) out.push(fromFile(file, prefix + file.name));
+        } else if (entry.isDirectory && out.length < 3000) {
+          const reader = entry.createReader();
+          for (;;) {
+            const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject)).catch(() => []);
+            if (!batch.length) break;
+            for (const child of batch) await walk(child, prefix + entry.name + '/');
+          }
+        }
+      };
+      for (const entry of items) await walk(entry, '');
+      return out;
+    }
+    let dragDepth = 0;
+    document.addEventListener('dragenter', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) { dragDepth++; $('dropHint').hidden = false; } });
+    document.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropHint').hidden = true; });
+    document.addEventListener('dragover', e => { e.preventDefault(); });
+    document.addEventListener('drop', async e => {
+      e.preventDefault();
+      dragDepth = 0;
+      $('dropHint').hidden = true;
+      const files = Array.from(e.dataTransfer.files || []);
+      if (host && files.length) {
+        jamOpenListing(await host.list(files.map(file => host.pathOf(file)).filter(Boolean)));
+        return;
+      }
+      const entries = Array.from(e.dataTransfer.items || []).map(item => item.webkitGetAsEntry && item.webkitGetAsEntry()).filter(Boolean);
+      const sources = await droppedSources(entries);
+      if (sources.length) jamSetFiles(sources, entries.length === 1 && entries[0].isDirectory ? entries[0].name : '');
+    });
+
+    // ---- Covers: the picture in the file's tags (ID3 APIC, MP4 covr, FLAC PICTURE), else one in the folder ----
+    const COVER_NAMES = /^(cover|folder|front|album|artwork|albumart\w*)$/i;
+    const text4 = (b, at) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
+    const be32 = (b, at) => ((b[at] << 24) >>> 0) + (b[at + 1] << 16) + (b[at + 2] << 8) + b[at + 3];
+    const le32 = (b, at) => b[at] + (b[at + 1] << 8) + (b[at + 2] << 16) + ((b[at + 3] << 24) >>> 0);
+    function imageType(b) {
+      if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+      if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'image/png';
+      if (text4(b, 0) === 'RIFF' && text4(b, 8) === 'WEBP') return 'image/webp';
+      if (text4(b, 0) === 'GIF8') return 'image/gif';
+      return '';
+    }
+    function decodeText(b, encoding) {
+      const label = ['latin1', 'utf-16', 'utf-16be', 'utf-8'][encoding] || 'latin1';
+      try { return new TextDecoder(label).decode(b).replace(/\0+$/, '').split('\0')[0].trim(); } catch (e) { return ''; }
+    }
+    // end of a text in an ID3 frame (one or two zero bytes, by its encoding)
+    function textEnd(b, at, encoding) {
+      if (encoding === 1 || encoding === 2) { for (let i = at; i + 1 < b.length; i += 2) if (!b[i] && !b[i + 1]) return i + 2; return b.length; }
+      for (let i = at; i < b.length; i++) if (!b[i]) return i + 1;
+      return b.length;
+    }
+    const unsync = b => {   // ID3 unsynchronisation: FF 00 back to FF
+      const out = [];
+      for (let i = 0; i < b.length; i++) { out.push(b[i]); if (b[i] === 0xFF && b[i + 1] === 0) i++; }
+      return Uint8Array.from(out);
+    };
+
+    // An ID3v2 tag at a place of the file: { picture: Uint8Array, artist, album, title }
+    async function readId3(src, at) {
+      const head = new Uint8Array(await src.slice(at, at + 10));
+      if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return null;
+      const version = head[3], flags = head[5];
+      const size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9];
+      if (size > 64 * 1024 * 1024) return null;
+      let b = new Uint8Array(await src.slice(at + 10, at + 10 + size));
+      if ((flags & 0x80) && version < 4) b = unsync(b);
+      let p = 0;
+      if (flags & 0x40) p = version >= 4 ? ((b[0] << 21) | (b[1] << 14) | (b[2] << 7) | b[3]) : be32(b, 0) + 4;   // extended header
+      const out = { pictures: [] };
+      const idLength = version === 2 ? 3 : 4, headLength = version === 2 ? 6 : 10;
+      while (p + headLength <= b.length) {
+        const id = String.fromCharCode(...b.subarray(p, p + idLength));
+        if (!/^[A-Z0-9]+$/.test(id)) break;   // padding
+        const length = version === 2 ? (b[p + 3] << 16) | (b[p + 4] << 8) | b[p + 5]
+          : version >= 4 ? (b[p + 4] << 21) | (b[p + 5] << 14) | (b[p + 6] << 7) | b[p + 7] : be32(b, p + 4);
+        const format = version >= 4 ? b[p + 9] : 0;
+        let data = b.subarray(p + headLength, p + headLength + length);
+        p += headLength + length;
+        if (version >= 4 && (format & 0x02)) data = unsync(data.subarray(format & 0x01 ? 4 : 0));
+        else if (version >= 4 && (format & 0x01)) data = data.subarray(4);
+        if (!data.length) continue;
+        if (id === 'APIC' || id === 'PIC') {
+          const encoding = data[0];
+          let q = id === 'PIC' ? 4 : textEnd(data, 1, 0);   // PIC: three letters of format; APIC: a MIME type
+          const kind = data[q];
+          q = textEnd(data, q + 1, encoding);                 // description
+          out.pictures.push({ kind, data: data.subarray(q) });
+        } else if (/^(TIT2|TT2)$/.test(id)) out.title = decodeText(data.subarray(1), data[0]);
+        else if (/^(TPE1|TP1)$/.test(id)) out.artist = decodeText(data.subarray(1), data[0]);
+        else if (/^(TALB|TAL)$/.test(id)) out.album = decodeText(data.subarray(1), data[0]);
+      }
+      const front = out.pictures.find(pic => pic.kind === 3) || out.pictures[0];
+      out.picture = front ? front.data : null;
+      return out;
+    }
+
+    // MP4 / M4A: moov > udta > meta > ilst > covr (and ©ART, ©alb, ©nam)
+    async function readMp4(src) {
+      let at = 0, moov = null;
+      for (let guard = 0; guard < 64 && at + 8 <= src.size; guard++) {
+        const h = new Uint8Array(await src.slice(at, at + 16));
+        let size = be32(h, 0);
+        const type = text4(h, 4);
+        if (size === 1) size = be32(h, 8) * 4294967296 + be32(h, 12);
+        else if (size === 0) size = src.size - at;
+        if (size < 8) break;
+        if (type === 'moov') { if (size <= 96 * 1024 * 1024) moov = new Uint8Array(await src.slice(at, at + size)); break; }
+        at += size;
+      }
+      if (!moov) return null;
+      const children = (b, from, to) => {
+        const list = [];
+        for (let p = from; p + 8 <= to;) {
+          const size = be32(b, p);
+          if (size < 8 || p + size > to) break;
+          list.push({ type: text4(b, p + 4), from: p + 8, to: p + size });
+          p += size;
+        }
+        return list;
+      };
+      const find = (b, box, type) => children(b, box.from, box.to).find(child => child.type === type);
+      const udta = find(moov, { from: 8, to: moov.length }, 'udta');
+      const meta = udta && find(moov, udta, 'meta');
+      const ilst = meta && find(moov, { from: meta.from + 4, to: meta.to }, 'ilst');
+      if (!ilst) return null;
+      const out = {};
+      children(moov, ilst.from, ilst.to).forEach(item => {
+        const data = find(moov, item, 'data');
+        if (!data) return;
+        const value = moov.subarray(data.from + 8, data.to);   // after type and locale
+        if (item.type === 'covr' && !out.picture) out.picture = value;
+        const name = item.type.replace('©', '@');
+        if (name === '@ART') out.artist = decodeText(value, 3);
+        else if (name === '@alb') out.album = decodeText(value, 3);
+        else if (name === '@nam') out.title = decodeText(value, 3);
+      });
+      return out;
+    }
+
+    // FLAC: metadata blocks PICTURE (6) and VORBIS_COMMENT (4)
+    async function readFlac(src) {
+      const out = {};
+      for (let at = 4, guard = 0; guard < 64; guard++) {
+        const h = new Uint8Array(await src.slice(at, at + 4));
+        if (h.length < 4) break;
+        const last = h[0] & 0x80, type = h[0] & 0x7F, length = (h[1] << 16) | (h[2] << 8) | h[3];
+        if (type === 6 && !out.picture) {
+          const b = new Uint8Array(await src.slice(at + 4, at + 4 + length));
+          let p = 4;
+          p += 4 + be32(b, p);          // MIME type
+          p += 4 + be32(b, p);          // description
+          p += 16;                      // width, height, depth, colours
+          const size = be32(b, p);
+          out.picture = b.subarray(p + 4, p + 4 + size);
+        } else if (type === 4 && length < 1024 * 1024) {
+          const b = new Uint8Array(await src.slice(at + 4, at + 4 + length));
+          let p = 4 + le32(b, 0);
+          const count = le32(b, p);
+          p += 4;
+          for (let i = 0; i < count && p + 4 <= b.length; i++) {
+            const size = le32(b, p);
+            const [key, ...rest] = new TextDecoder().decode(b.subarray(p + 4, p + 4 + size)).split('=');
+            p += 4 + size;
+            const value = rest.join('=');
+            if (/^artist$/i.test(key)) out.artist = value; else if (/^album$/i.test(key)) out.album = value; else if (/^title$/i.test(key)) out.title = value;
+          }
+        }
+        at += 4 + length;
+        if (last) break;
+      }
+      return out;
+    }
+
+    // WAV and AIFF keep an ID3 tag in a chunk of their own.
+    async function readChunks(src, littleEndian) {
+      for (let at = 12, guard = 0; guard < 256 && at + 8 <= src.size; guard++) {
+        const h = new Uint8Array(await src.slice(at, at + 8));
+        const id = text4(h, 0), size = littleEndian ? le32(h, 4) : be32(h, 4);
+        if (/^id3 $/i.test(id)) return readId3(src, at + 8);
+        at += 8 + size + (size & 1);
+      }
+      return null;
+    }
+
+    async function readTags(src) {
+      const h = new Uint8Array(await src.slice(0, 12));
+      if (h.length < 12) return null;
+      if (h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33) return readId3(src, 0);
+      if (text4(h, 0) === 'fLaC') return readFlac(src);
+      if (text4(h, 4) === 'ftyp') return readMp4(src);
+      if (text4(h, 0) === 'RIFF' && text4(h, 8) === 'WAVE') return readChunks(src, true);
+      if (text4(h, 0) === 'FORM' && /^AIF[FC]$/.test(text4(h, 8))) return readChunks(src, false);
+      return null;
+    }
+
+    // A picture of the folder for a track: one named like the track, else cover / folder / front … next to it or in
+    // the chosen folder, else the only picture next to it.
+    function folderPicture(track) {
+      const dirOf = rel => rel.slice(0, rel.lastIndexOf('/') + 1);
+      const base = rel => rel.slice(rel.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+      const dir = dirOf(track.path);
+      const here = jam.images.filter(img => dirOf(img.rel) === dir);
+      return here.find(img => base(img.rel).toLowerCase() === track.name.toLowerCase())
+        || here.find(img => COVER_NAMES.test(base(img.rel)))
+        || jam.images.find(img => dirOf(img.rel) === jam.folder + '/' && COVER_NAMES.test(base(img.rel)))
+        || (here.length === 1 ? here[0] : null);
+    }
+
+    async function jamCover(track) {
+      if (track.cover !== undefined || track.coverPending) return;
+      track.coverPending = true;
+      let blob = null;
+      try {
+        const tags = await readTags(track.src);
+        if (tags) {
+          track.tags = { artist: tags.artist || '', album: tags.album || '', title: tags.title || '' };
+          if (tags.picture && tags.picture.length > 32) {
+            const type = imageType(tags.picture);
+            if (type) blob = new Blob([tags.picture], { type });
+          }
+        }
+      } catch (err) { log('"' + track.name + '": tags not read (' + err.message + ')'); }
+      if (!blob) {
+        const picture = folderPicture(track);
+        try { if (picture) blob = new Blob([await picture.bytes()]); } catch (err) { log('picture not read (' + err.message + ')'); }
+      }
+      track.cover = blob ? { url: URL.createObjectURL(blob) } : null;
+      if (track.cover) jam.covers.push(track.cover.url);
+      track.coverPending = false;
+      if (track === jamTrack()) renderJam();
+    }
+
+    // ---- The record: turns at 33⅓ while a track plays, runs up and down like a real one ----
+    // An animation the browser runs itself (off the page's thread); only its speed is changed, in a few steps.
+    const spin = { anims: null, rate: 0, target: 0, timer: 0 };
+    function spinTo(playing) {
+      const target = playing ? 1 : 0;
+      if (target === spin.target || !document.body.animate) return;
+      spin.target = target;
+      if (!spin.anims) {
+        spin.anims = [$('record'), $('miniRecord')].map(el => {
+          const anim = el.animate([{ transform: 'rotate(0turn)' }, { transform: 'rotate(1turn)' }], { duration: 1800, iterations: Infinity });
+          anim.pause();
+          return anim;
+        });
+      }
+      clearInterval(spin.timer);
+      const step = target ? 0.05 / 0.7 : 0.05 / 1.6;   // up in 0.7 s, down in 1.6 s (steps of 50 ms)
+      if (target) spin.anims.forEach(anim => { anim.updatePlaybackRate(Math.max(spin.rate, step)); anim.play(); });
+      spin.timer = setInterval(() => {
+        spin.rate = target ? Math.min(1, spin.rate + step) : Math.max(0, spin.rate - step);
+        spin.anims.forEach(anim => anim.updatePlaybackRate(Math.max(spin.rate, 0.0001)));
+        if (spin.rate === target) {
+          clearInterval(spin.timer);
+          if (!target) spin.anims.forEach(anim => anim.pause());
+        }
+      }, 50);
+    }
+
+    // The tonearm: off the record until a track has started, then from the outer to the inner groove with the time.
+    function placeArm() {
+      const audio = jam.audio;
+      const total = audio ? audio.duration : NaN, at = audio ? audio.currentTime : 0;
+      const on = Boolean(audio && jam.url && (!audio.paused || at > 0.05));
+      const angle = on ? 13 + 19 * (total > 0 ? clamp(at / total, 0, 1) : 0) : -7;
+      if (Math.abs(angle - jam.armAngle) < 0.3) return;   // (it moves a hair a second: no need to touch it four times a second)
+      jam.armAngle = angle;
+      $('arm').style.setProperty('--arm', angle.toFixed(2) + 'deg');
+    }
+
+    // A label for a track without a picture: a colour of its own, its name and the folder's.
+    function labelColour(name) {
+      let hash = 0;
+      for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+      return 'hsl(' + (hash % 360) + ' 34% 38%)';
+    }
+
+    // ---- Drawing ----
+    const jamClock = seconds => (Number.isFinite(seconds) ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '–:––');
+
+    function renderJamTime() {
+      const audio = jam.audio;
+      const at = audio ? audio.currentTime : 0, total = audio ? audio.duration : NaN;
+      $('at').textContent = jamClock(at);
+      $('total').textContent = jamClock(total);
+      $('seekFill').style.width = (total > 0 ? clamp(at / total, 0, 1) * 100 : 0) + '%';
+      placeArm();
+      if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && total > 0 && Number.isFinite(total)) {
+        try { navigator.mediaSession.setPositionState({ duration: total, position: clamp(at, 0, total), playbackRate: 1 }); } catch (e) { /* not supported */ }
+      }
+    }
+
+    function jamTrackNote(track, withTrim = true) {
+      if (track.error) return track.error;
+      if (!Number.isFinite(track.lufs)) return 'measuring …';
+      const gain = jamGain(track), trim = jamTrim(track), bass = jamBass(track);
+      return dbText(track.lufs) + ' LUFS · ' +
+        (withTrim && Math.abs(bass) >= JAM_BASS_NOTE_DB ? (bass > 0 ? 'much bass ' : 'little bass ') + dbText(bass, true) + ' · ' : '') +
+        (withTrim && trim ? 'by ear ' + dbText(trim, true) + ' · ' : '') + dbText(gain.db, true) + ' dB' +
+        (gain.limited ? ' (its peaks allow no more)' : '');
+    }
+
+    function jamTrackTip(track) {
+      if (track.error || !Number.isFinite(track.lufs)) return '';
+      const bass = jamBass(track), trim = jamTrim(track);
+      return 'Loudness ' + dbText(track.lufs) + ' LUFS. Against a guitar its bass counts less: ' +
+        (Math.abs(bass) < 0.05 ? 'that changes nothing here' : 'it plays ' + dbText(Math.abs(bass)) + ' dB ' + (bass > 0 ? 'louder' : 'quieter') + ' for it') +
+        (trim ? ', and ' + dbText(Math.abs(trim)) + ' dB ' + (trim > 0 ? 'louder' : 'quieter') + ' by ear' : '') +
+        '. Played at ' + dbText(jamGain(track).db, true) + ' dB.';
+    }
+
+    function chip(text, strong, kind) {
+      const el = document.createElement('span');
+      el.className = 'chip' + (kind ? ' ' + kind : '');
+      if (strong) { const b = document.createElement('b'); b.textContent = strong; el.appendChild(b); }
+      el.appendChild(document.createTextNode(text));
+      return el;
+    }
+
+    function renderJam() {
+      const track = jamTrack();
+      const playing = Boolean(jam.audio && !jam.audio.paused);
+      document.body.classList.toggle('playing', playing);
+      const willPlay = playing || (jam.loading && jam.intent);   // (a track that is still being made ready shows that it will play)
+      $('play').firstElementChild.style.setProperty('--icon', 'var(--ico-' + (willPlay ? 'pause' : 'play') + ')');
+      $('play').classList.toggle('on', willPlay);
+      $('title').textContent = track ? track.name : 'Choose the folder with your jam tracks';
+      $('info').textContent = track ? (jam.index + 1) + ' / ' + jam.tracks.length + ' · ' + jamTrackNote(track, false) : '';
+      const trim = jamTrim(track);
+      $('trim').textContent = dbText(trim, true);
+      $('trimBox').classList.toggle('set', Boolean(trim));
+      $('trimBox').classList.toggle('off', !track);
+      $('trimBox').title = !track ? 'A track\'s own correction' :
+        'This track only, by ear: ' + (trim ? dbText(Math.abs(trim)) + ' dB ' + (trim < 0 ? 'quieter' : 'louder') + ' than its measured loudness asks for' : 'no correction') +
+        '. Tracks at the same LUFS can still sit differently against a guitar. Remembered for this file' + (trim ? '; click the number to clear it' : '');
+      $('repeat').classList.toggle('on', jamStore.repeat);
+      $('listBtn').classList.toggle('on', jamStore.list && jam.tracks.length > 0);
+      $('level').textContent = dbText(jamTarget());
+      $('levelBox').title = 'How loud all tracks play: ' + dbText(jamTarget()) + ' LUFS (integrated loudness; a track\'s bass counts less in this). ' +
+        'A guitar preset levelled to ' + dbText(jamTarget() + 2) + ' LUFS sits a little above it.';
+      renderJamTime();
+      renderStage(track, playing);
+      renderMediaSession(track, playing);
+
+      const list = $('list');
+      list.hidden = jamStore.view === 'mini' && !(jamStore.list && jam.tracks.length);
+      $('listTitle').textContent = jam.folder || 'No folder yet';
+      const trimmed = jam.tracks.filter(item => jamTrim(item)).length;
+      $('listSub').textContent = !jam.tracks.length ? 'Choose a folder or drop one here' : jam.tracks.length + ' track' + (jam.tracks.length === 1 ? '' : 's') +
+        (jam.measuring ? ' · measuring ' + jam.measuring + ' …' : ' · levelled to ' + dbText(jamTarget()) + ' LUFS') +
+        (trimmed ? ' · ' + trimmed + ' set by ear' : '');
+      const select = $('output');
+      const outputsKey = jam.sink + '|' + jam.outputs.map(d => d.deviceId + d.label).join('|');
+      if (outputsKey !== jam.outputsKey) {   // (rebuilt only when it changes: an open menu stays open)
+        jam.outputsKey = outputsKey;
+        select.innerHTML = '';
+        select.appendChild(new Option('Output: this computer\'s', '', false, !jam.sink));
+        jam.outputs.forEach(d => select.appendChild(new Option('Output: ' + d.label, d.deviceId, false, d.deviceId === jam.sink)));
+      }
+      select.hidden = !jam.outputs.length;
+      renderRows(playing, list.hidden);
+      renderListTab();
+      spinTo(playing);
+    }
+
+    // The rows of the track list: made when a folder is opened, afterwards only changed where something changed. The
+    // list scrolls to the current track only when that changes - never while you scroll it or aim at a track.
+    function renderRows(playing, hidden) {
+      const rows = $('rows');
+      if (jam.rowsFor !== jam.tracks) {
+        jam.rowsFor = jam.tracks;
+        jam.scrolledTo = -1;
+        rows.innerHTML = jam.tracks.length ? '' : '<div class="rows-empty">The tracks of the folder show up here.</div>';
+        jam.tracks.forEach((item, i) => {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.innerHTML = '<span class="no"></span><span class="nm"></span><span class="lv"></span>';
+          row.children[1].textContent = item.name;
+          row.addEventListener('click', () => jamLoad(i, true));
+          rows.appendChild(row);
+        });
+      }
+      jam.tracks.forEach((item, i) => {
+        const row = rows.children[i];
+        const current = i === jam.index;
+        const className = 'row' + (current ? ' sel' + (playing ? ' playing' : '') : '') + (item.error ? ' bad' : '');
+        if (row.className !== className) row.className = className;
+        // the current track: a play symbol in place of its number
+        const no = current ? '<span class="ico" style="--icon: var(--ico-play)"></span>' : String(i + 1);
+        if (row.children[0].innerHTML !== no) row.children[0].innerHTML = no;
+        const note = jamTrackNote(item);
+        if (row.children[2].textContent !== note) row.children[2].textContent = note;
+        const tip = jamTrackTip(item);
+        if (row.title !== tip) row.title = tip;
+      });
+      if (!hidden && jam.scrolledTo !== jam.index) {
+        jam.scrolledTo = jam.index;
+        const current = rows.children[jam.index];
+        if (current && current.scrollIntoView) current.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    // The large view: the record with the cover as its label, the track big beside it.
+    function renderStage(track, playing) {
+      const cover = track && track.cover;
+      $('label').classList.toggle('art', Boolean(cover));
+      $('labelArt').style.backgroundImage = cover ? 'url("' + cover.url + '")' : '';
+      $('label').style.background = cover ? '#111' : track ? labelColour(track.name) : '#33373c';
+      $('labelTitle').textContent = track ? track.name : 'Jam Player';
+      $('labelFolder').textContent = track ? jam.folder : 'choose a folder';
+      $('miniLabel').style.backgroundImage = cover ? 'url("' + cover.url + '")' : '';
+      $('miniLabel').style.backgroundColor = track ? labelColour(track.name) : '#33373c';
+
+      $('emptyActions').hidden = Boolean(track);
+      $('bigCount').textContent = track ? 'Track ' + (jam.index + 1) + ' of ' + jam.tracks.length + (playing ? ' · playing' : '') : 'No folder yet';
+      $('bigTitle').textContent = track ? track.name : 'Choose the folder with your jam tracks';
+      const tags = (track && track.tags) || {};
+      $('bigSub').textContent = track ? [tags.artist, tags.album || jam.folder].filter(Boolean).join(' · ') : '';
+      const chips = $('bigChips');
+      chips.innerHTML = '';
+      if (!track) return;
+      if (track.error) { chips.appendChild(chip(track.error, '', 'warn')); return; }
+      if (!Number.isFinite(track.lufs)) { chips.appendChild(chip('measuring …')); return; }
+      const gain = jamGain(track), trim = jamTrim(track), bass = jamBass(track);
+      chips.appendChild(chip(' LUFS', dbText(track.lufs)));
+      if (Math.abs(bass) >= JAM_BASS_NOTE_DB) chips.appendChild(chip((bass > 0 ? 'much bass ' : 'little bass ') + dbText(bass, true) + ' dB'));
+      if (trim) chips.appendChild(chip('by ear ' + dbText(trim, true) + ' dB'));
+      chips.appendChild(chip(' dB played', dbText(gain.db, true)));
+      if (gain.limited) chips.appendChild(chip('its peaks allow no more', '', 'warn'));
+      chips.title = jamTrackTip(track);
+    }
+
+    // The Mac's media keys and Now Playing.
+    function renderMediaSession(track, playing) {
+      if (!('mediaSession' in navigator)) return;
+      const session = navigator.mediaSession;
+      session.playbackState = !track ? 'none' : playing ? 'playing' : 'paused';
+      const tags = (track && track.tags) || {};
+      const key = track ? track.key + '|' + (track.cover ? track.cover.url : '') : '';
+      if (key === jam.sessionKey) return;
+      jam.sessionKey = key;
+      session.metadata = track ? new MediaMetadata({ title: track.name, artist: tags.artist || 'Jam Player', album: tags.album || jam.folder,
+        artwork: track.cover ? [{ src: track.cover.url }] : [] }) : null;
+    }
+    if ('mediaSession' in navigator) {
+      const actions = { play: () => jamPlay(), pause: () => jam.audio && jam.audio.pause(), previoustrack: () => jamStep(-1), nexttrack: () => jamStep(1),
+        seekto: e => { if (jam.audio && Number.isFinite(e.seekTime)) jam.audio.currentTime = e.seekTime; } };
+      Object.entries(actions).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) { /* not supported */ } });
+    }
+
+    // ---- Views: the large one with the record, the mini player (in the Mac app a window just as high as the bar) ----
+    function setView(view) {
+      jamStore.view = view;
+      saveJamStore();
+      document.body.classList.toggle('view-mini', view === 'mini');
+      document.body.classList.toggle('view-large', view !== 'mini');
+      (view === 'mini' ? $('miniHome') : $('listHome')).appendChild($('list'));
+      jam.scrolledTo = -1;
+      lufs.setActive(view !== 'mini');   // the LUFS meter runs in the large view only
+      renderJam();
+      reportSize(true);
+    }
+    let reportedHeight = 0;
+    function reportSize(changed) {
+      if (!host || !host.view) return;
+      if (jamStore.view !== 'mini') { if (changed) host.view({ mini: false }); reportedHeight = 0; return; }
+      const height = Math.ceil(document.querySelector('.bar').getBoundingClientRect().height + $('miniHome').getBoundingClientRect().height);
+      if (!changed && Math.abs(height - reportedHeight) < 1) return;
+      reportedHeight = height;
+      host.view({ mini: true, height });
+    }
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(() => reportSize(false));
+      observer.observe(document.querySelector('.bar'));
+      observer.observe($('miniHome'));
+    }
+
+    // ---- MIDI: previous / play / next from a controller (MIDI Learn) ----
+    const MIDI_STORE = 'jamPlayerMidi';   // { map: { "cc:<ch>:<num>" | "note:<ch>:<num>": "prev" | "play" | "next" | "stop" }, input, granted, cs12 }
+    // The Nano Cortex Controller's looper mode sends controllers 102-108 on channel 16 for its footswitches 2-8:
+    // footswitch 2 = play / pause, 7 = previous, 8 = next track, as in the editor.
+    const MIDI_DEFAULTS = { 'cc:16:102': 'play', 'cc:16:107': 'prev', 'cc:16:108': 'next' };
+    // The transport buttons of the Nektar Panorama CS12 (channel 1, while the QC Editor has it registered):
+    // Play CC 49, Stop CC 48, Rewind CC 46, Forward CC 47. Added once to an existing assignment as well.
+    const MIDI_CS12 = { 'cc:1:49': 'play', 'cc:1:48': 'stop', 'cc:1:46': 'prev', 'cc:1:47': 'next' };
+    const MIDI_ACTIONS = [['prev', 'Previous track'], ['play', 'Play / pause'], ['stop', 'Stop'], ['next', 'Next track']];
+    const midi = { access: null, map: { ...MIDI_DEFAULTS, ...MIDI_CS12 }, input: 'all', granted: false, learning: '', last: {}, cs12: true };
+    try {
+      const saved = JSON.parse(localStorage.getItem(MIDI_STORE) || 'null');
+      if (saved) Object.assign(midi, { map: saved.map || {}, input: saved.input || 'all', granted: Boolean(saved.granted), cs12: Boolean(saved.cs12) });
+    } catch (e) { /* storage unavailable */ }
+    if (!midi.cs12) { midi.map = { ...midi.map, ...MIDI_CS12 }; midi.cs12 = true; }
+    function saveMidi() {
+      try { localStorage.setItem(MIDI_STORE, JSON.stringify({ map: midi.map, input: midi.input, granted: midi.granted, cs12: midi.cs12 })); } catch (e) { /* storage unavailable */ }
+    }
+    function midiKeyLabel(key) {
+      const [type, ch, num] = key.split(':');
+      return (type === 'cc' ? 'CC ' : 'Note ') + num + (ch !== '1' ? ' · Ch ' + ch : '');
+    }
+    async function initMidi() {
+      if (midi.access) return true;
+      if (!navigator.requestMIDIAccess) return false;
+      try {
+        const access = await navigator.requestMIDIAccess({ sysex: false });
+        midi.access = access;
+        midi.granted = true;
+        saveMidi();
+        const attach = () => {
+          access.inputs.forEach(input => { input.onmidimessage = e => { if (midi.input === 'all' || input.id === midi.input) handleMidiData(e.data); }; });
+          renderMidi();
+        };
+        access.onstatechange = attach;
+        attach();
+        log('MIDI inputs: ' + (Array.from(access.inputs.values()).map(i => i.name).join(', ') || 'none'));
+        return true;
+      } catch (err) {
+        log('MIDI access failed: ' + err.message);
+        return false;
+      }
+    }
+    function handleMidiData(data) {
+      if (!data || data.length < 2) return;
+      const status = data[0] & 0xF0, channel = (data[0] & 0x0F) + 1;
+      let key, value;
+      if (status === 0xB0) { key = 'cc:' + channel + ':' + data[1]; value = data[2]; }
+      else if (status === 0x90 || status === 0x80) { key = 'note:' + channel + ':' + data[1]; value = status === 0x90 && data[2] > 0 ? 127 : 0; }
+      else return;
+      if (midi.learning) {
+        if (status !== 0xB0 && !value) return;
+        Object.keys(midi.map).forEach(k => { if (midi.map[k] === midi.learning) delete midi.map[k]; });
+        midi.map[key] = midi.learning;
+        log('MIDI assigned: ' + midiKeyLabel(key) + ' -> ' + midi.learning);
+        midi.learning = '';
+        midi.last[key] = value;
+        saveMidi();
+        renderMidi();
+        return;
+      }
+      const action = midi.map[key];
+      const previous = midi.last[key];
+      midi.last[key] = value;
+      if (!action || value < 64 || previous >= 64) return;   // on the press only
+      if (action === 'play') jamPlayPause();
+      else if (action === 'stop') jamStop();
+      else jamStep(action === 'prev' ? -1 : 1);
+    }
+    function renderMidi() {
+      const keyOf = action => Object.keys(midi.map).find(k => midi.map[k] === action);
+      ['prev', 'play', 'next'].forEach(action => {
+        const key = keyOf(action);
+        $(action).title = $(action).getAttribute('aria-label') + ({ prev: ' (←)', play: ' (Space)', next: ' (→)' })[action] + (key ? ' · MIDI: ' + midiKeyLabel(key) : '');
+      });
+      if ($('midiOverlay').hidden) return;
+      const inputs = midi.access ? Array.from(midi.access.inputs.values()) : [];
+      $('midiStatus').textContent = !navigator.requestMIDIAccess ? 'This browser has no MIDI. Use Chrome, Edge or the Mac app.'
+        : !midi.access ? 'MIDI access has not been allowed yet.'
+        : inputs.length ? 'Connected: ' + inputs.map(i => i.name).join(', ') : 'No MIDI controller found. Connect one by USB or Bluetooth MIDI.';
+      const select = $('midiInput');
+      select.innerHTML = '';
+      select.appendChild(new Option('All inputs', 'all'));
+      inputs.forEach(i => select.appendChild(new Option(i.name, i.id)));
+      select.value = inputs.some(i => i.id === midi.input) ? midi.input : 'all';
+      const rows = $('midiRows');
+      rows.innerHTML = '';
+      MIDI_ACTIONS.forEach(([action, label]) => {
+        const key = keyOf(action);
+        const row = document.createElement('div');
+        row.className = 'midi-row' + (midi.learning === action ? ' learning' : '');
+        row.innerHTML = '<span class="what"></span><span class="src"></span><button class="btn-small learn"></button><button class="dlg-close" aria-label="Remove"><span class="ico" style="--icon: var(--ico-close)"></span></button>';
+        row.children[0].textContent = label;
+        row.children[1].textContent = midi.learning === action ? 'press a button …' : key ? midiKeyLabel(key) : '–';
+        row.children[2].textContent = midi.learning === action ? 'Cancel' : 'Learn';
+        row.children[2].addEventListener('click', async () => {
+          midi.learning = midi.learning === action ? '' : action;
+          if (midi.learning) await initMidi();
+          renderMidi();
+        });
+        row.children[3].hidden = !key;
+        row.children[3].addEventListener('click', () => { delete midi.map[key]; saveMidi(); renderMidi(); });
+        rows.appendChild(row);
+      });
+    }
+    async function openMidi() {
+      $('midiOverlay').hidden = false;
+      renderMidi();
+      await initMidi();
+      renderMidi();
+    }
+    function closeMidi() { midi.learning = ''; $('midiOverlay').hidden = true; }
+    $('midiBtn').addEventListener('click', openMidi);
+    $('midiMini').addEventListener('click', openMidi);
+    $('midiClose').addEventListener('click', closeMidi);
+    $('midiOverlay').addEventListener('click', e => { if (e.target === $('midiOverlay')) closeMidi(); });
+    $('midiInput').addEventListener('change', e => { midi.input = e.target.value; saveMidi(); });
+    $('midiDefaults').addEventListener('click', () => {
+      Object.keys(midi.map).forEach(k => { if (Object.values(MIDI_DEFAULTS).includes(midi.map[k])) delete midi.map[k]; });
+      Object.assign(midi.map, MIDI_DEFAULTS);
+      saveMidi();
+      renderMidi();
+    });
+    // (the browser asks before it gives MIDI: only once it has been allowed, or in the Mac app, does it start by itself)
+    if (Object.keys(midi.map).length && (host || midi.granted)) initMidi();
+
+    // ---- The LUFS meter (LUFS Meter 1.1.0, built in) ----
+    // Measures the Nano's USB sound (channels 3/4, with LEVEL on the Nano at 10) and suggests by how many dB the
+    // preset that is played should change. The Mac app reads the channels with the nano-meter helper (window.nanoMeter,
+    // mac-app/meter.js); in Chrome the page opens the audio input itself and gets only channels 1/2 on a Mac. It runs in
+    // the large view only: in the mini player it rests (and the audio input is closed). Its own store: `lufsMeter`.
+    const lufs = (() => {
+      const nativeMeter = () => window.nanoMeter || null;   // looked up at call time
+
+      // Targets in LUFS of the Nano's USB sound (channels 3/4) with LEVEL on the Nano at 10, built from three parts:
+      // - the level of Clean (the quietest sound; "Take as target" moves it, and all others with it),
+      // - the steps of the dynamics: how much louder each sound should SOUND than Clean (Lead: than Drive) - the same
+      //   in every song and in both profiles,
+      // - the correction of the profile: at equal LUFS the mid-heavy sounds seem louder than Clean, at low volume more
+      //   than at high volume (ISO 226; lufs-meter/Lautheit-Untersuchung.md). Quiet: at home, about 60-75 dB at your
+      //   ears. Rehearsal: with the band, about 95-105 dB.
+      const KINDS = [
+        { key: 'clean', label: 'Clean' },
+        { key: 'edge', label: 'Edge' },
+        { key: 'drive', label: 'Drive' },
+        { key: 'fuzz', label: 'Fuzz' },
+        { key: 'lead', label: 'Lead' }
+      ];
+      const DEFAULT_BASE = -20;                                      // Clean, LUFS
+      const DEFAULT_STEPS = { edge: 1.5, drive: 3, fuzz: 3, lead: 3 };   // dB over Clean; Lead over Drive
+      const CORRECTION = {   // dB each sound needs against Clean to sound as loud at equal LUFS (model, see the study)
+        quiet: { clean: 0, edge: -0.5, drive: -2, fuzz: -1, lead: -2 },
+        rehearsal: { clean: 0, edge: -0.5, drive: -0.5, fuzz: -0.5, lead: -0.5 }
+      };
+      const PROFILES = {
+        quiet: { label: 'Quiet', text: 'Quiet – at home, about 60–75 dB at your ears. At low volume the ear hears little bass, so the mid-heavy sounds seem louder than their LUFS: Drive and Lead get 2 dB less, Fuzz 1 dB, Edge 0.5 dB less than their steps say.' },
+        rehearsal: { label: 'Rehearsal', text: 'Rehearsal – with the band, about 95–105 dB at your ears. The ear is flatter at high volume: Edge, Drive, Fuzz and Lead get only 0.5 dB less than their steps say.' }
+      };
+      const TOLERANCE = 0.5;          // LU around the target that count as on target
+      const PLAY_LUFS = -50;          // louder than this counts as playing
+      const MIN_SECONDS = 4;          // of played signal before the suggestion counts
+      const PAUSE_SECONDS = 3;        // without playing: the next note starts a new measurement (if chosen)
+      const CEILING_DB = -1;          // the peaks should stay below it
+      const METER_FLOOR_DB = -60;
+
+      const STORE = 'lufsMeter';   // { input, pairs: { label: first channel }, kind, profile, base, steps, autoNew, history, off }
+      const store = { input: '', pairs: {}, kind: 'drive', profile: 'rehearsal', base: DEFAULT_BASE, steps: { ...DEFAULT_STEPS }, autoNew: true, history: [], off: false };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+        if (typeof saved.input === 'string') store.input = saved.input;
+        if (saved.pairs && typeof saved.pairs === 'object') store.pairs = saved.pairs;
+        if (KINDS.some(k => k.key === saved.kind)) store.kind = saved.kind;
+        if (PROFILES[saved.profile]) store.profile = saved.profile;
+        if (typeof saved.autoNew === 'boolean') store.autoNew = saved.autoNew;
+        if (Array.isArray(saved.history)) store.history = saved.history.filter(h => h && Number.isFinite(h.lufs)).slice(0, 100);
+        if (Number.isFinite(saved.base)) store.base = saved.base;
+        Object.keys(DEFAULT_STEPS).forEach(key => { if (saved.steps && Number.isFinite(saved.steps[key])) store.steps[key] = saved.steps[key]; });
+        store.off = Boolean(saved.off);
+      } catch (e) { /* storage unavailable */ }
+      function save() {
+        try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) { /* storage unavailable */ }
+      }
+      // how much louder a sound should sound than Clean
+      const intent = kind => (kind === 'clean' ? 0 : kind === 'lead' ? store.steps.drive + store.steps.lead : store.steps[kind]);
+      const target = (kind = store.kind, profile = store.profile) => Math.round((store.base + intent(kind) + CORRECTION[profile][kind]) * 10) / 10;
+      const kindLabel = key => KINDS.find(k => k.key === key).label;
+
+      // ---- Loudness (ITU-R BS.1770, as in the Nano Cortex Editor) ----
+      const lufsOf = energy => (energy > 0 ? -0.691 + 10 * Math.log10(energy) : -Infinity);
+      const WEB_K_GAIN = Math.pow(10, 0.041 / 10);   // the high pass of BS.1770 has 0.04 dB of gain, the browser's has none
+      const meterPos = db => (clamp((db - METER_FLOOR_DB) / -METER_FLOOR_DB, 0, 1) * 100).toFixed(1) + '%';
+      // Mean energy of blocks of different lengths
+      function blockEnergy(blocks) {
+        const seconds = blocks.reduce((sum, b) => sum + b.s, 0);
+        return seconds > 0 ? blocks.reduce((sum, b) => sum + b.e * b.s, 0) / seconds : 0;
+      }
+      // Gated as in BS.1770: 400 ms windows in 100 ms steps, without those below -70 LUFS and without those more than
+      // 10 LU below the rest (pauses and ringing notes do not pull it down).
+      function gatedLoudness(blocks) {
+        const windows = blocks.map((b, i) => blockEnergy(blocks.slice(Math.max(0, i - 3), i + 1)));
+        const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+        let kept = windows.filter(e => lufsOf(e) > -70);
+        if (!kept.length) return -Infinity;
+        const gate = lufsOf(mean(kept)) - 10;
+        kept = kept.filter(e => lufsOf(e) > gate);
+        return lufsOf(mean(kept));
+      }
+
+      // ---- The meter: the audio input, peaks and 100 ms blocks of K-weighted energy ----
+      // channels: 1 or 2 measured ones, starting at channel "first" (1-based) of the "total" the input delivers
+      const meter = { on: false, starting: false, native: false, rate: 48000, ctx: null, stream: null, raw: [], weighted: [], buf: null,
+        timer: null, lastTime: 0, channels: 2, total: 2, first: 1, label: '', deviceId: '', inputs: [], error: '', active: false,
+        peakDb: [-Infinity, -Infinity], holdDb: [-Infinity, -Infinity], holdAt: [0, 0], clipAt: 0, energy: 0, frames: 0, blockPeak: 0, blocks: [] };
+      // The measurement: the blocks played since it started (capped at ten minutes), the highest peak, the pause.
+      const measure = { blocks: [], played: 0, peak: 0, quiet: 0, loud: -Infinity, startedAt: Date.now() };
+
+      async function meterInputs() {
+        const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label);
+        const real = all.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications');
+        return real.length ? real : all;
+      }
+      // The first channel of the pair: the one chosen for this input before, else 3/4 on the Nano, else 1/2.
+      function meterPair(label, total) {
+        const stored = Number(store.pairs[label]);
+        if (stored >= 1 && stored <= total && stored % 2 === 1) return stored;
+        return NANO_AUDIO.test(label) && total >= 4 ? 3 : 1;
+      }
+      const pairText = (first, total) => (first < total ? first + '/' + (first + 1) : String(first));
+      // The Nano's channels 1/2 are its dry input: no capture, no effects.
+      const meterIsDry = () => meter.on && NANO_AUDIO.test(meter.label) && meter.first < 3;
+      const METER_DENIED = 'The audio input was not allowed. Allow the microphone for Jam Player – in the Mac app under System Settings > Privacy & Security > Microphone, ' +
+        'in the browser at the lock symbol in the address bar.';
+
+      // Opens the audio input (deviceId: a chosen one; without it the input used last time, else the Nano by its name).
+      async function meterStart(deviceId) {
+        const m = meter;
+        if (m.starting) return false;
+        if (!nativeMeter() && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+          m.error = 'This browser gives the page no audio input.';
+          render();
+          return false;
+        }
+        m.starting = true;
+        m.error = '';
+        render();
+        try {
+          m.error = (await (nativeMeter() ? meterStartNative(deviceId) : meterStartWeb(deviceId))) || '';
+        } catch (err) {
+          const name = err && err.name;
+          m.error = name === 'NotAllowedError' || name === 'SecurityError' ? METER_DENIED
+            : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'This audio input is not there (any more).'
+            : 'The audio input did not open: ' + ((err && err.message) || err);
+        } finally {
+          m.starting = false;
+        }
+        if (m.error) log('meter: ' + m.error);
+        else log('meter on: ' + m.label + ', channel' + (m.channels > 1 ? 's ' : ' ') + pairText(m.first, m.total) + ' of ' + m.total + ', ' + m.rate + ' Hz' + (m.native ? ' (helper)' : ''));
+        if (!m.error && !m.active) meterStop();   // (the mini player was opened meanwhile)
+        measureRestart(false);
+        render();
+        return !m.error;
+      }
+
+      // Mac app: the helper lists the inputs with all their channels and measures the pair. Returns an error text or ''.
+      async function meterStartNative(deviceId) {
+        const m = meter;
+        const listed = await nativeMeter().list();
+        if (listed.error) return listed.error;
+        m.inputs = listed.devices.map(d => ({ deviceId: d.uid, label: d.name, channels: d.channels, standard: d.default }));
+        const device = deviceId ? m.inputs.find(d => d.deviceId === deviceId)
+          : m.inputs.find(d => d.label === store.input) || m.inputs.find(d => NANO_AUDIO.test(d.label)) || m.inputs.find(d => d.standard) || m.inputs[0];
+        if (!device) return deviceId ? 'This audio input is not there (any more).' : 'This Mac has no audio input.';
+        meterStop();
+        const reply = await nativeMeter().start({ uid: device.deviceId, first: meterPair(device.label, device.channels) });
+        if (reply.error) return reply.error === 'denied' ? METER_DENIED : reply.error;
+        Object.assign(m, { on: true, native: true, rate: reply.rate, total: reply.channels, first: reply.first, channels: reply.count,
+          label: reply.name || device.label, deviceId: device.deviceId });
+        nativeMeter().onData(data => {
+          if (!m.on || !m.native) return;
+          if (data.error) {
+            meterStop();
+            m.error = data.error;
+            render();
+          } else if (Array.isArray(data.p)) {
+            meterFeed(data.p, Number(data.e) || 0, Number(data.n) || 0, m.rate);
+          }
+        });
+        return '';
+      }
+
+      // Browser: the samples come through Web Audio. Returns an error text or '' (getUserMedia may also throw).
+      async function meterStartWeb(deviceId) {
+        const m = meter;
+        let stream = null;
+        try {
+          const open = id => navigator.mediaDevices.getUserMedia({ audio: Object.assign(
+            { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 8 } }, id ? { deviceId: { exact: id } } : {}) });
+          stream = await open(deviceId);
+          m.inputs = await meterInputs();   // the names are readable once an input was allowed
+          if (!deviceId) {
+            const wanted = m.inputs.find(d => d.label === store.input) || m.inputs.find(d => NANO_AUDIO.test(d.label));
+            if (wanted && wanted.deviceId !== stream.getAudioTracks()[0].getSettings().deviceId) {
+              stream.getTracks().forEach(track => track.stop());
+              stream = await open(wanted.deviceId);
+            }
+          }
+          meterStop();
+          const track = stream.getAudioTracks()[0];
+          const settings = track.getSettings();
+          const label = track.label || 'Audio input';
+          const total = Math.max(1, Math.min(32, Number(settings.channelCount) || 2));
+          const first = meterPair(label, total);
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const source = ctx.createMediaStreamSource(stream);
+          const splitter = ctx.createChannelSplitter(Math.max(2, total));
+          const sink = ctx.createGain();   // silent: only keeps the measuring nodes running in every browser
+          sink.gain.value = 0;
+          sink.connect(ctx.destination);
+          source.connect(splitter);
+          m.channels = first < total ? 2 : 1;
+          for (let ch = 0; ch < m.channels; ch++) {
+            const raw = ctx.createAnalyser();
+            raw.fftSize = 8192;
+            splitter.connect(raw, first - 1 + ch);
+            raw.connect(sink);
+            // K-weighting with the browser's own filters, fitted to the BS.1770 curve (within 0.05 dB from 30 Hz to 12 kHz
+            // at any sample rate): high shelf +4 dB, then a high pass at 38 Hz with Q 0.5 (Web Audio takes that Q in dB).
+            const shelf = ctx.createBiquadFilter();
+            shelf.type = 'highshelf';
+            shelf.frequency.value = 1500;
+            shelf.gain.value = 4;
+            const highPass = ctx.createBiquadFilter();
+            highPass.type = 'highpass';
+            highPass.frequency.value = 38.4;
+            highPass.Q.value = -5.9;
+            const weighted = ctx.createAnalyser();
+            weighted.fftSize = 8192;
+            splitter.connect(shelf, first - 1 + ch);
+            shelf.connect(highPass);
+            highPass.connect(weighted);
+            weighted.connect(sink);
+            m.raw.push(raw);
+            m.weighted.push(weighted);
+          }
+          if (ctx.state === 'suspended') await ctx.resume();
+          Object.assign(m, { on: true, native: false, ctx, stream, buf: new Float32Array(8192), lastTime: ctx.currentTime, rate: ctx.sampleRate,
+            total, first, label, deviceId: settings.deviceId || deviceId || '' });
+          track.addEventListener('ended', () => {
+            if (m.stream !== stream) return;
+            meterStop();
+            m.error = 'The audio input is gone (USB cable?).';
+            render();
+          });
+          m.timer = setInterval(meterTick, 25);
+          return '';
+        } catch (err) {
+          if (stream) stream.getTracks().forEach(track => track.stop());
+          throw err;
+        }
+      }
+
+      function meterStop() {
+        const m = meter;
+        clearInterval(m.timer);
+        if (m.native && nativeMeter()) nativeMeter().stop();
+        if (m.stream) m.stream.getTracks().forEach(track => track.stop());
+        if (m.ctx) m.ctx.close().catch(() => {});
+        Object.assign(m, { on: false, native: false, ctx: null, stream: null, raw: [], weighted: [], timer: null, peakDb: [-Infinity, -Infinity],
+          holdDb: [-Infinity, -Infinity], clipAt: 0, energy: 0, frames: 0, blockPeak: 0, blocks: [] });
+      }
+
+      // Browser, every 25 ms: the samples that came since the last time (the analysers hold the newest 8192).
+      function meterTick() {
+        const m = meter;
+        if (!m.on || m.native) return;
+        const size = m.buf.length;
+        const time = m.ctx.currentTime;
+        const frames = Math.min(size, Math.round((time - m.lastTime) * m.ctx.sampleRate));
+        if (frames <= 0) return;
+        m.lastTime = time;
+        const peaks = [];
+        let sum = 0;
+        for (let ch = 0; ch < m.channels; ch++) {
+          m.raw[ch].getFloatTimeDomainData(m.buf);
+          let peak = 0;
+          for (let i = size - frames; i < size; i++) { const a = Math.abs(m.buf[i]); if (a > peak) peak = a; }
+          peaks.push(peak);
+          m.weighted[ch].getFloatTimeDomainData(m.buf);
+          for (let i = size - frames; i < size; i++) sum += m.buf[i] * m.buf[i];
+        }
+        meterFeed(peaks, sum * WEB_K_GAIN, frames, m.ctx.sampleRate);
+      }
+
+      // New samples from either source: the peak of each measured channel, the K-weighted squares of all of them
+      // together and how many frames that were.
+      function meterFeed(peaks, energy, frames, rate) {
+        const m = meter;
+        if (!m.on || frames <= 0) return;
+        const now = performance.now();
+        const fall = 26 * frames / rate;   // the bars fall with 26 dB per second
+        for (let ch = 0; ch < m.channels; ch++) {
+          const peak = Number(peaks[ch]) || 0;
+          const db = toDb(peak);
+          m.peakDb[ch] = Math.max(db, m.peakDb[ch] - fall);
+          if (db >= m.holdDb[ch]) { m.holdDb[ch] = db; m.holdAt[ch] = now; }
+          else if (now - m.holdAt[ch] > 1500) m.holdDb[ch] = Math.max(db, m.holdDb[ch] - fall);
+          if (peak >= 0.999) m.clipAt = now;
+          if (peak > m.blockPeak) m.blockPeak = peak;
+        }
+        m.energy += energy;
+        m.frames += frames;
+        if (m.frames >= rate / 10) {   // a block of about 100 ms: the energy of all channels together
+          const block = { e: m.energy / m.frames, s: m.frames / rate, peak: m.blockPeak };
+          m.energy = 0;
+          m.frames = 0;
+          m.blockPeak = 0;
+          m.blocks.push(block);
+          if (m.blocks.length > 30) m.blocks.shift();
+          measureBlock(block);
+        }
+        draw();
+      }
+
+      // ---- The measurement and the suggestion ----
+      const MAX_BLOCKS = 6000;   // ten minutes of playing
+      function measureBlock(block) {
+        const ms = measure;
+        if (lufsOf(block.e) > PLAY_LUFS) {
+          // a note after a pause: the next preset (if chosen) - the finished measurement goes into the history
+          if (store.autoNew && ms.quiet >= PAUSE_SECONDS && ms.played > 0) measureRestart(true);
+          ms.quiet = 0;
+          ms.blocks.push(block);
+          if (ms.blocks.length > MAX_BLOCKS) ms.blocks.shift();
+          ms.played += block.s;
+          if (block.peak > ms.peak) ms.peak = block.peak;
+          ms.loud = gatedLoudness(ms.blocks);
+          renderAdvice();
+        } else if (ms.played > 0) {
+          const before = ms.quiet;
+          ms.quiet += block.s;
+          if (before < PAUSE_SECONDS && ms.quiet >= PAUSE_SECONDS) renderAdvice();
+        }
+      }
+
+      // keep: a finished measurement (enough playing) goes into the history first
+      function measureRestart(keep) {
+        const ms = measure;
+        if (keep && ms.played >= MIN_SECONDS && Number.isFinite(ms.loud)) {
+          store.history.unshift({ at: Date.now(), kind: store.kind, profile: store.profile, lufs: Math.round(ms.loud * 10) / 10, target: target(),
+            peak: Math.round(toDb(ms.peak) * 10) / 10, name: '' });
+          store.history.length = Math.min(store.history.length, 100);
+          save();
+          renderHistory();
+        }
+        Object.assign(ms, { blocks: [], played: 0, peak: 0, quiet: 0, loud: -Infinity, startedAt: Date.now() });
+        renderAdvice();
+      }
+
+      // The change for the preset: target minus what was measured, and where the peaks would land
+      function suggestion(loud, peakDb, goal) {
+        const change = Math.round((goal - loud) * 10) / 10;   // as it is shown, so that "−0.5" counts as on target
+        const room = CEILING_DB - peakDb;   // dB the peaks can still go up
+        return { change, ok: Math.abs(change) <= TOLERANCE, clips: change > 0 && change > room, room };
+      }
+
+      function renderAdvice() {
+        const ms = measure;
+        const goal = target();
+        const box = $('lmAdvice');
+        $('lmAdviceHead').textContent = 'Suggestion · ' + kindLabel(store.kind) + ' · ' + PROFILES[store.profile].label;
+        const ready = ms.played >= MIN_SECONDS && Number.isFinite(ms.loud);
+        const started = ms.played > 0 && Number.isFinite(ms.loud);
+        $('lmProgress').style.setProperty('--v', clamp(ms.played / MIN_SECONDS, 0, 1) * 100 + '%');
+        $('lmTakeTarget').hidden = !ready;
+        let num = '–', text = '', measured = '', warn = false, ok = false;
+        if (!meter.on) {
+          text = 'Switch the meter on and play.';
+        } else if (meterIsDry()) {
+          text = 'Channels 1/2 of the Nano are the dry guitar signal – choose 3 / 4 to measure the preset.';
+        } else if (!started) {
+          text = 'Play the way you would in the song – chords for a rhythm sound, a line for a lead sound.';
+          measured = 'The measurement starts with the first note. Measure with LEVEL on the Nano at 10.';
+        } else {
+          const s = suggestion(ms.loud, toDb(ms.peak), goal);
+          const amount = dbText(Math.abs(s.change));
+          num = s.ok ? '✓' : dbText(s.change, true);
+          ok = ready && s.ok;
+          if (s.ok) text = 'On target – this preset can stay as it is.';
+          else if (s.change < 0) text = 'Turn the preset <b>down by ' + amount + ' dB</b>: the capture volume in the Capture block (or the level of the last effect), with LEVEL on the Nano at 10.';
+          else text = 'Turn the preset <b>up by ' + amount + ' dB</b>: the capture volume in the Capture block (or the level of the last effect), with LEVEL on the Nano at 10.';
+          if (!ready) text = (s.ok ? 'Close to the target' : 'So far ' + num + ' dB') + ' – keep playing …';
+          measured = (ready ? 'Measured ' : 'Measuring – ') + ms.played.toFixed(1) + ' s of playing' + (ready ? '' : ' of ' + MIN_SECONDS) + ' · integrated ' + dbText(ms.loud) +
+            ' LUFS · target ' + dbText(goal) + ' LUFS · peaks up to ' + dbText(toDb(ms.peak)) + ' dBFS';
+          if (s.clips) {
+            warn = true;
+            measured += '. Louder by more than ' + dbText(Math.max(0, s.room)) + ' dB the peaks pass ' + dbText(CEILING_DB) + ' dBFS on USB – use less gain or more compression, or leave this sound a little quieter.';
+          }
+          if (store.autoNew && ms.quiet >= PAUSE_SECONDS) measured += ' · Paused: the next note starts a new measurement.';
+          if (!ready) num = '…';
+        }
+        box.classList.toggle('wait', !ready);
+        box.classList.toggle('ok', ok);
+        $('lmAdviceNum').textContent = num;
+        $('lmAdviceUnit').hidden = !ready || ok;
+        $('lmAdviceText').innerHTML = text;
+        $('lmMeasureText').textContent = measured;
+        $('lmMeasureText').classList.toggle('warn', warn);
+        if (ready) $('lmTakeTarget').textContent = 'Take ' + dbText(ms.loud) + ' LUFS as the ' + kindLabel(store.kind) + ' target';
+        $('lmTakeTarget').title = 'The measured loudness becomes the ' + kindLabel(store.kind) + ' target; the others move along, their steps stay';
+        $('lmRestart').disabled = !meter.on;
+        renderKinds();
+      }
+
+      // The measured loudness becomes the target of its kind: the level of Clean moves, the steps stay.
+      function takeTarget() {
+        if (!Number.isFinite(measure.loud)) return;
+        store.base = Math.round(clamp(store.base + measure.loud - target(), -40, -8) * 10) / 10;
+        save();
+        toast(PROFILES[store.profile].label + ' targets: ' + KINDS.map(k => k.label + ' ' + dbText(target(k.key))).join(', '), 'ok', 3200);
+        renderAll();
+      }
+
+      // ---- Drawing ----
+      function draw() {
+        const m = meter;
+        const st = m.on && m.blocks.length ? lufsOf(blockEnergy(m.blocks)) : -Infinity;          // the last three seconds
+        const mom = m.on && m.blocks.length ? lufsOf(blockEnergy(m.blocks.slice(-4))) : -Infinity;   // the last 400 ms
+        ['L', 'R'].forEach((side, i) => {
+          const ch = Math.min(i, m.channels - 1);
+          $('lmBar' + side).style.setProperty('--v', meterPos(m.peakDb[ch]));
+          $('lmHold' + side).style.setProperty('--v', meterPos(m.holdDb[ch]));
+          $('lmHold' + side).classList.toggle('show', m.holdDb[ch] > METER_FLOOR_DB);
+          $('lmNum' + side).textContent = m.holdDb[ch] > -90 ? dbText(m.holdDb[ch]) : '–';
+        });
+        $('lmBarLoud').style.setProperty('--v', meterPos(st));
+        $('lmLoudNum').textContent = st > -70 ? dbText(st) : '–';
+        $('lmSt').textContent = st > -70 ? dbText(st) : '–';
+        $('lmMom').textContent = mom > -70 ? dbText(mom) : '–';
+        $('lmInt').textContent = Number.isFinite(measure.loud) ? dbText(measure.loud) : '–';
+        $('lmPeak').textContent = measure.peak > 0 ? dbText(toDb(measure.peak)) : '–';
+        $('lmClip').hidden = !(m.clipAt && performance.now() - m.clipAt < 2000);
+      }
+
+      function renderSource() {
+        const m = meter;
+        $('lmToggle').classList.toggle('on', m.on);
+        $('lmToggle').setAttribute('aria-checked', String(m.on));
+        const select = $('lmInput');
+        select.innerHTML = '';
+        if (!m.inputs.length) select.appendChild(new Option(m.starting ? 'Opening the audio input …' : 'Audio input', ''));
+        m.inputs.forEach(d => select.appendChild(new Option(d.label, d.deviceId, false, m.on && d.deviceId === m.deviceId)));
+        if (m.on && !m.inputs.some(d => d.deviceId === m.deviceId)) select.appendChild(new Option(m.label, m.deviceId, false, true));
+        if (!m.on && m.inputs.length) select.insertBefore(new Option('Choose the audio input …', '', false, true), select.firstChild);
+        select.disabled = m.starting || !m.inputs.length;
+        const pair = $('lmPair');
+        const nano = NANO_AUDIO.test(m.label);
+        pair.innerHTML = '';
+        for (let first = 1; m.on && first <= m.total; first += 2) {
+          const what = !nano ? '' : first === 1 ? ' · DI' : first === 3 ? ' · sound' : '';
+          pair.appendChild(new Option(pairText(first, m.total).replace('/', ' / ') + what, String(first), false, first === m.first));
+        }
+        pair.hidden = !(m.on && m.total > 2);
+        pair.disabled = m.starting;
+        // the notice above the meter
+        const text = m.error ? m.error
+          : m.starting ? 'Opening the audio input …'
+          : !m.on && store.off ? 'The LUFS meter is off. Switch it on to measure your presets.'
+          : !m.on ? 'Connect the Nano to this computer with a USB-C cable and switch the meter on. It reads the Nano\'s USB sound (channels 3/4) – ' +
+              (nativeMeter() ? 'macOS' : 'the browser') + ' asks once for the audio input ("microphone"). Nothing is recorded.'
+          : !nano ? 'This input does not look like the Nano – choose the Nano\'s USB audio above if the bars show something else.'
+          : meterIsDry() && m.total < 4 ? 'The browser passes on only the first two USB channels – on the Nano that is the dry guitar signal (DI). The Mac app reads its sound on 3/4.'
+          : meterIsDry() ? 'Channels 1/2 of the Nano carry the dry guitar signal (DI). Its sound with capture and effects is on 3 / 4.'
+          : '';
+        $('lmNotice').hidden = !text;
+        $('lmNotice').classList.toggle('error', Boolean(m.error) || meterIsDry());
+        $('lmNoticeText').textContent = text;
+        $('lmNoticeStart').hidden = m.on || m.starting;
+        $('lmNoticeStart').textContent = m.error ? 'Try again' : 'Switch on';
+      }
+
+      function renderKinds() {
+        document.querySelectorAll('#lmKinds .lm-kind').forEach(el => {
+          const key = el.dataset.kind;
+          el.classList.toggle('sel', key === store.kind);
+          const input = el.querySelector('input');
+          if (document.activeElement !== input) input.value = key === 'clean' ? store.base.toFixed(1) : (store.steps[key] > 0 ? '+' : '') + store.steps[key].toFixed(1);
+          el.querySelector('.off').textContent = key === 'clean' ? 'LUFS · the quietest sound' : (key === 'lead' ? 'over Drive' : 'over Clean') + ' · target ' + dbText(target(key));
+        });
+        $('lmTargetMark').style.setProperty('--v', meterPos(target()));
+        $('lmResetTargets').hidden = store.base === DEFAULT_BASE && Object.keys(DEFAULT_STEPS).every(key => store.steps[key] === DEFAULT_STEPS[key]);
+        document.querySelectorAll('#lmProfileBox .seg').forEach(b => b.classList.toggle('on', b.dataset.profile === store.profile));
+        $('lmKindsCard').title = PROFILES[store.profile].text;
+        $('lmAutoNew').checked = store.autoNew;
+      }
+
+      // The history: the list's second tab
+      function renderHistory() {
+        const rows = $('lmRows');
+        rows.innerHTML = '';
+        if (!store.history.length) {
+          rows.innerHTML = '<div class="rows-empty">Finished measurements of the LUFS meter land here – with “New measurement” or, with “New after a pause”, when you stop and play the next preset. Name them as you go.</div>';
+        }
+        store.history.forEach((h, i) => {
+          const s = suggestion(h.lufs, h.peak, h.target);
+          const row = document.createElement('div');
+          row.className = 'lm-row';
+          const time = new Date(h.at);
+          row.innerHTML = '<span class="t"></span><input aria-label="Preset name" placeholder="Preset name"><span class="k"></span><span class="s"></span>' +
+            '<button class="x" title="Remove" aria-label="Remove"><span class="ico" style="--icon: var(--ico-close)"></span></button>';
+          row.querySelector('.t').textContent = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          row.querySelector('.t').title = time.toLocaleString();
+          const input = row.querySelector('input');
+          input.value = h.name || '';
+          input.addEventListener('change', () => { h.name = input.value.trim(); save(); });
+          input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
+          row.querySelector('.k').textContent = kindLabel(h.kind) + ' · ' + PROFILES[h.profile].label;
+          row.querySelector('.k').title = dbText(h.lufs) + ' LUFS, target ' + dbText(h.target) + ' LUFS, peaks up to ' + dbText(h.peak) + ' dBFS';
+          const sug = row.querySelector('.s');
+          sug.textContent = s.ok ? '✓ on target' : dbText(s.change, true) + ' dB';
+          sug.classList.toggle('ok', s.ok);
+          sug.title = s.ok ? 'Within ' + TOLERANCE + ' LU of the target' : (s.change < 0 ? 'Turn down by ' : 'Turn up by ') + dbText(Math.abs(s.change)) + ' dB';
+          row.querySelector('.x').addEventListener('click', () => { store.history.splice(i, 1); save(); renderHistory(); });
+          rows.appendChild(row);
+        });
+        renderListTab(store.history.length);
+      }
+
+      function render() { renderSource(); renderAdvice(); draw(); }
+      function renderAll() { render(); renderHistory(); }
+
+      // ---- Controls ----
+      KINDS.forEach((k, i) => {
+        const el = document.createElement('div');
+        el.className = 'lm-kind';
+        el.dataset.kind = k.key;
+        const clean = k.key === 'clean';
+        el.innerHTML = '<span class="nm">' + k.label + '<kbd>' + (i + 1) + '</kbd></span><input type="text" inputmode="decimal" aria-label="' + k.label +
+          (clean ? ' level in LUFS' : ' step in dB') + '"><span class="off"></span>';
+        el.title = clean ? 'Clean is the quietest sound: its level in LUFS (key 1)'
+          : k.key === 'lead' ? 'How much louder Lead should sound than Drive, in dB (key 5)' : 'How much louder ' + k.label + ' should sound than Clean, in dB (key ' + (i + 1) + ')';
+        el.addEventListener('click', () => chooseKind(k.key));
+        el.querySelector('input').addEventListener('change', e => {
+          const value = Number(String(e.target.value).replace(',', '.').replace('−', '-'));
+          if (Number.isFinite(value)) {
+            if (clean) store.base = Math.round(clamp(value, -40, -8) * 10) / 10;
+            else store.steps[k.key] = Math.round(clamp(value, -12, 12) * 10) / 10;
+          }
+          save();
+          e.target.blur();
+          renderAdvice();
+        });
+        $('lmKinds').appendChild(el);
+      });
+      function chooseKind(key) {
+        if (store.kind === key) return;
+        store.kind = key;
+        save();
+        renderAdvice();
+      }
+      function chooseProfile(profile) {
+        if (store.profile === profile) return;
+        store.profile = profile;
+        save();
+        renderAdvice();
+      }
+      $('lmScale').innerHTML = [-60, -48, -36, -24, -12, 0].map(db => '<span style="left:' + meterPos(db) + '">' + (db ? '−' + -db : '0') + '</span>').join('');
+      document.querySelectorAll('#lmProfileBox .seg').forEach(b => b.addEventListener('click', () => chooseProfile(b.dataset.profile)));
+      $('lmRestart').addEventListener('click', () => measureRestart(true));
+      $('lmTakeTarget').addEventListener('click', takeTarget);
+      $('lmAutoNew').addEventListener('change', e => { store.autoNew = e.target.checked; save(); renderAdvice(); });
+      $('lmResetTargets').addEventListener('click', () => {
+        store.base = DEFAULT_BASE;
+        store.steps = { ...DEFAULT_STEPS };
+        save();
+        renderAdvice();
+      });
+      $('lmClear').addEventListener('click', () => { store.history = []; save(); renderHistory(); });
+      // switched off by hand: it stays off (also at the next start) until switched on again
+      $('lmToggle').addEventListener('click', async () => {
+        if (meter.starting) return;
+        store.off = meter.on;
+        save();
+        if (meter.on) {
+          meterStop();
+          measureRestart(false);
+          render();
+        } else {
+          await meterStart('');
+        }
+      });
+      $('lmNoticeStart').addEventListener('click', () => { store.off = false; save(); meterStart(''); });
+      $('lmInput').addEventListener('change', async e => {
+        const id = e.target.value;
+        if (!id) return;
+        const chosen = meter.inputs.find(d => d.deviceId === id);
+        store.off = false;
+        if (await meterStart(id) && chosen) store.input = chosen.label;
+        save();
+      });
+      $('lmPair').addEventListener('change', async e => {
+        if (!meter.on) return;
+        store.pairs[meter.label] = Number(e.target.value);
+        save();
+        await meterStart(meter.deviceId);
+      });
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', async () => {
+          if (nativeMeter() || !meter.inputs.length) return;   // nothing was allowed yet: the names are not readable
+          try { meter.inputs = await meterInputs(); } catch (e) { return; }
+          renderSource();
+        });
+      }
+
+      renderAll();
+      return {
+        // the large view is shown (true) or the mini player (false): the meter runs only while it can be seen. The Mac
+        // app opens the Nano by itself (macOS asks once); the browser waits for a click, because it asks every time.
+        setActive(active) {
+          meter.active = active;
+          if (!active) {
+            if (meter.on) { meterStop(); measureRestart(false); render(); }
+          } else if (!meter.on && !meter.starting && !store.off && nativeMeter()) {
+            meterStart('');
+          }
+        },
+        // keys of the large view: N new measurement, 1-5 the sound, P the profile (Space stays play / pause)
+        key(e) {
+          const n = Number(e.key);
+          if (n >= 1 && n <= KINDS.length) { chooseKind(KINDS[n - 1].key); return true; }
+          if (e.key === 'n' || e.key === 'N') { if (meter.on) measureRestart(true); return true; }
+          if (e.key === 'p' || e.key === 'P') { chooseProfile(store.profile === 'quiet' ? 'rehearsal' : 'quiet'); return true; }
+          return false;
+        },
+        historyCount: () => store.history.length,
+        // for tests: the state as numbers
+        state: () => ({ on: meter.on, native: meter.native, label: meter.label, first: meter.first, total: meter.total, loud: measure.loud, played: measure.played,
+          target: target(), kind: store.kind, profile: store.profile, error: meter.error, history: store.history.length })
+      };
+    })();
+
+    // The list's two tabs: the tracks, and the LUFS meter's history (in the large view).
+    function renderListTab(count = lufs.historyCount()) {
+      const history = jam.listTab === 'history' && jamStore.view !== 'mini';
+      $('list').classList.toggle('history', history);
+      document.querySelectorAll('#listTabs .seg').forEach(b => b.classList.toggle('on', b.dataset.tab === (history ? 'history' : 'tracks')));
+      if (!history) return;
+      $('listTitle').textContent = 'Meter history';
+      $('listSub').textContent = count ? count + ' measurement' + (count === 1 ? '' : 's') + ' · name them by preset' : 'No measurements yet';
+      $('lmClear').hidden = !count;
+    }
+    document.querySelectorAll('#listTabs .seg').forEach(b => b.addEventListener('click', () => {
+      jam.listTab = b.dataset.tab;
+      jam.scrolledTo = -1;
+      renderJam();
+    }));
+
+    // ---- Controls ----
+    $('pick').addEventListener('click', jamPick);
+    $('pickMini').addEventListener('click', jamPick);
+    $('pickBig').addEventListener('click', jamPick);
+    $('play').addEventListener('click', jamPlayPause);
+    $('prev').addEventListener('click', () => jamStep(-1));
+    $('next').addEventListener('click', () => jamStep(1));
+    $('repeat').addEventListener('click', () => { jamStore.repeat = !jamStore.repeat; saveJamStore(); renderJam(); });
+    $('listBtn').addEventListener('click', () => { if (!jam.tracks.length) { jamPick(); return; } jamStore.list = !jamStore.list; jam.scrolledTo = -1; saveJamStore(); renderJam(); });
+    $('toMini').addEventListener('click', () => setView('mini'));
+    $('toLarge').addEventListener('click', () => setView('large'));
+    $('miniDisc').addEventListener('click', () => setView('large'));
+    $('seek').addEventListener('click', e => {
+      const audio = jam.audio;
+      if (!audio || !(audio.duration > 0)) return;
+      const box = $('seek').getBoundingClientRect();
+      audio.currentTime = clamp((e.clientX - box.left) / box.width, 0, 1) * audio.duration;
+    });
+    const jamNudge = step => {
+      jamStore.target = Math.round(clamp(jamStore.target + step, JAM_TARGET_MIN, JAM_TARGET_MAX) * 2) / 2;
+      saveJamStore();
+      jamApplyGain();
+      renderJam();
+    };
+    $('levelDown').addEventListener('click', () => jamNudge(-0.5));
+    $('levelUp').addEventListener('click', () => jamNudge(0.5));
+    const jamTrimSet = db => {
+      const track = jamTrack();
+      if (!track) return;
+      const trim = Math.round(clamp(db, -JAM_TRIM_DB, JAM_TRIM_DB) * 2) / 2;
+      if (trim) jamStore.trim[track.path] = trim; else delete jamStore.trim[track.path];
+      saveJamStore();
+      jamApplyGain();
+      renderJam();
+    };
+    $('trimDown').addEventListener('click', () => jamTrimSet(jamTrim(jamTrack()) - 0.5));
+    $('trimUp').addEventListener('click', () => jamTrimSet(jamTrim(jamTrack()) + 0.5));
+    $('trimClear').addEventListener('click', () => jamTrimSet(0));
+    $('output').addEventListener('change', async e => {
+      const chosen = jam.outputs.find(d => d.deviceId === e.target.value);
+      jamStore.output = chosen ? chosen.label : 'computer';
+      saveJamStore();
+      await jamOutputs();
+    });
+
+    // A button clicked with the mouse does not keep the keyboard: Space stays play / pause and ← → previous / next
+    // (before, Space after a click on "next" meant "next" once more).
+    document.addEventListener('click', e => {
+      const button = e.detail > 0 && e.target.closest && e.target.closest('button');
+      if (button) button.blur();
+    });
+
+    // Keys: Space play / pause, ← → previous / next, Cmd O a folder, Cmd Shift M mini player / large view (the Mac
+    // app's menu has the last two itself); in the large view also the LUFS meter's N (new measurement), 1-5, P.
+    document.addEventListener('keydown', e => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === 'Escape') { if (!$('midiOverlay').hidden) closeMidi(); return; }
+      if (!host && mod && !e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); jamPick(); return; }
+      if (!host && mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); setView(jamStore.view === 'mini' ? 'large' : 'mini'); return; }
+      if (mod || e.altKey || (e.target.closest && e.target.closest('input, select, textarea')) || !$('midiOverlay').hidden) return;
+      if (jamStore.view !== 'mini' && lufs.key(e)) return;   // N, 1-5, P: the LUFS meter
+      if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); jamPlayPause(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); jamStep(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); jamStep(1); }
+    });
+    if (host && host.onMenu) host.onMenu(command => {
+      if (command === 'open') jamPick();
+      else if (command === 'view') setView(jamStore.view === 'mini' ? 'large' : 'mini');
+      else if (command === 'fullscreen-on' || command === 'fullscreen-off') document.documentElement.classList.toggle('fullscreen', command === 'fullscreen-on');
+    });
+
+    setView(jamStore.view);
+    renderMidi();
+    // The Mac app opens the folder of last time.
+    if (host && host.last) host.last().then(listing => { if (listing && !listing.error && !jam.tracks.length) jamOpenListing(listing); });
+  </script>
+</body>
+</html>

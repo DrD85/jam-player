@@ -1,0 +1,16 @@
+{
+  "name": "jam-player",
+  "productName": "Jam Player",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Jam Player: plays a folder of backing tracks at one loudness (Mac app of ../index.html)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "./build.sh"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^44.5.1"
+  }
+}
