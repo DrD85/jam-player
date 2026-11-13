@@ -141,4 +141,4 @@ function registerJam({ ipcMain, dialog, protocol, BrowserWindow, readSettings, w
 // Before the app is ready: jamfile:// may stream media and be fetched.
 const privileged = { scheme: SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } };
 
-module.exports = { registerJam, listFolder, removeConverted, privileged };
+module.exports = { registerJam, listFolder, removeConverted, privileged, allowed: file => allowed(file) && AUDIO.test(file) };

@@ -41,6 +41,14 @@ Zwei Ansichten:
   der Mac selbst.
 - **Formate**: mp3, m4a/mp4 (AAC), aac, wav, flac, ogg, opus, webm. **Apple Lossless, AIFF und CAF nur in der Mac-App**:
   macOS wandelt sie mit `/usr/bin/afconvert` für den Moment in WAV (nichts bleibt liegen).
+- **An das Nano Board senden** (nur Mac-App, Knopf mit dem Board neben MIDI): schickt die Tracks des Ordners per WLAN
+  auf die microSD-Karte des großen Controllers (`nano-cortex-controller-p4`). Am Board: Jam-Player › Wi-Fi an; der Mac
+  im selben WLAN oder im Netz „Nano Board“. Das Board wird als `nano-board.local` gesucht, sonst unter `192.168.4.1`.
+  Was das Board schon hat (gleicher Name), bleibt weg – außer „Also the tracks the board has already“ ist an. Ein WAV,
+  das das Board lesen kann, geht wie es ist; alles andere wandelt macOS (`afconvert`) vorher in 16-Bit-WAV. Mit jedem
+  Track gehen seine Messwerte mit (das Board muss ihn dann nicht messen) und die Korrekturen nach Gehör; eine 0 setzt
+  die Korrektur am Board nur für die Tracks zurück, die gerade geschickt wurden. Das Board spielt auf −21 LUFS (ihr
+  eigener Pegel ist die Jam-Lautstärke dort).
 - **Cover**: das Bild aus den Tags der Datei (MP3/WAV/AIFF: ID3, M4A: covr, FLAC: PICTURE), sonst ein Bild im Ordner –
   gleich benannt wie der Track, oder `cover`/`folder`/`front`/`album`/`artwork`.jpg/png daneben oder im gewählten
   Ordner, oder das einzige Bild daneben. Ohne Bild bekommt die Platte ein gezeichnetes Label in einer eigenen Farbe mit
@@ -91,6 +99,10 @@ iPhone Duo: zugeklappt, halb aufgeklappt, ganz aufgeklappt): `ios/JamPlayer.swif
 [ios/README.md](ios/README.md).
 
 ## Versionen
+
+- **1.3.0** – „An das Nano Board senden“ (Mac-App, `mac-app/board.js`): Tracks per WLAN auf das große Board, mit
+  Messwerten und Korrekturen. Getestet gegen einen nachgestellten Board-Server (WAV direkt, MP3 und M4A über
+  afconvert); mit dem echten Board noch nicht.
 
 - **iOS 1.2.0** – die iPhone-App (`ios/`), Stand der Mac-App 1.2.0.
 

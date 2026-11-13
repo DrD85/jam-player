@@ -10,6 +10,11 @@ contextBridge.exposeInMainWorld('jamHost', {
   convert: file => ipcRenderer.invoke('jam:convert', file),      // Apple Lossless, AIFF, CAF as WAV: { url } or { error }
   pathOf: file => webUtils.getPathForFile(file),
   view: options => ipcRenderer.send('jam:view', options),        // { mini, height }: the window of the mini player
+  sendToBoard: options => ipcRenderer.invoke('board:send', options),   // { tracks, everything } -> { sent, skipped, failed } or { error }
+  onBoard: handler => {                                          // { kind: 'track', index, name, status, progress } while sending
+    ipcRenderer.removeAllListeners('board:event');
+    ipcRenderer.on('board:event', (event, data) => handler(data));
+  },
   onMenu: handler => {                                           // 'open', 'view', 'fullscreen-on', 'fullscreen-off'
     ipcRenderer.removeAllListeners('jam:menu');
     ipcRenderer.on('jam:menu', (event, command) => handler(command));

@@ -3,7 +3,8 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, systemPreferences } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { registerJam, removeConverted, privileged } = require('./jam');
+const { registerJam, removeConverted, privileged, allowed } = require('./jam');
+const { registerBoard } = require('./board');
 const { registerMeter } = require('./meter');
 const { LARGE, MINI, onScreen, setMini, setLarge } = require('./view');
 
@@ -154,6 +155,7 @@ app.whenReady().then(() => {
   });
   buildMenu();
   registerJam({ ipcMain, dialog, protocol, BrowserWindow, readSettings, writeSettings });
+  registerBoard({ ipcMain, readSettings, writeSettings, allowed });   // "Send to the Nano Board" (board.js)
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
