@@ -44,11 +44,27 @@ Zwei Ansichten:
 - **An das Nano Board senden** (nur Mac-App, Knopf mit dem Board neben MIDI): schickt die Tracks des Ordners per WLAN
   auf die microSD-Karte des großen Controllers (`nano-cortex-controller-p4`). Am Board: Jam-Player › Wi-Fi an; der Mac
   im selben WLAN oder im Netz „Nano Board“. Das Board wird als `nano-board.local` gesucht, sonst unter `192.168.4.1`.
-  Was das Board schon hat (gleicher Name), bleibt weg – außer „Also the tracks the board has already“ ist an. Ein WAV,
-  das das Board lesen kann, geht wie es ist; alles andere wandelt macOS (`afconvert`) vorher in 16-Bit-WAV. Mit jedem
-  Track gehen seine Messwerte mit (das Board muss ihn dann nicht messen) und die Korrekturen nach Gehör; eine 0 setzt
-  die Korrektur am Board nur für die Tracks zurück, die gerade geschickt wurden. Das Board spielt auf −21 LUFS (ihr
-  eigener Pegel ist die Jam-Lautstärke dort).
+  **Jeder Ordner wird ein Album** am Board: der Ordner, in dem ein Track liegt (für die Tracks direkt im gewählten
+  Ordner dessen Name); auf der Karte `jam/<Album>/<Titel>.wav`. Zwei verschiedene Ordner, die am Board gleich hießen
+  (etwa `Band A/Live` und `Band B/Live`), werden zwei Alben mit dem Namen des Ordners darüber („Band A - Live“); zwei
+  Titel eines Albums, die am Board gleich hießen (gleich in den ersten 76 Byte), bekommen „ ~2“. **Immer die neueste
+  Version, nie doppelt**: das Board merkt sich zu jedem Track Größe und Änderungszeit der Datei auf dem Mac. Ist beides
+  gleich, bleibt der Track weg; hat sich die Datei geändert (neu gebounct, bearbeitet), geht sie noch einmal und ersetzt
+  die alte („newer version sent“). Eine auf dem Mac umbenannte oder in einen anderen Ordner verschobene Datei (auch ein
+  umbenannter Ordner) wird am Board umbenannt statt neu geschickt („renamed on the board“ / „moved into the album“).
+  Tracks, die von früher ohne Album auf der Karte liegen (gleicher Titel), werden ins Album verschoben statt neu
+  geschickt („moved into the album“), ihre Messwerte, Korrektur und ihr Cover gehen mit – aber nur, wenn genau ein
+  Ordner diesen Titel hat; haben ihn mehrere, gehen alle neu (welcher Song in der losen Datei steckt, weiß keiner), und
+  das Board löscht die lose Kopie. Nennt das Board die Größe seiner Dateien, geht ein Track von früher, dessen WAV auf
+  dem Mac inzwischen eine andere Größe hat, als neuere Version; ein Board, das sie nicht nennt, nimmt beim ersten
+  Senden seine Kopien von früher als aktuell – wer seitdem neu gebounct hat, hakt dann einmal „Also the tracks the
+  board has already“ an. Liegen zwei Dateien mit demselben Namen im selben Ordner (etwa MP3 und WAV), geht nur die
+  neuere. „Also the tracks the board has already“ schickt alles noch einmal. Ein WAV, das das Board lesen kann, geht
+  wie es ist; alles andere wandelt macOS (`afconvert`) vorher in 16-Bit-WAV. Mit jedem Track gehen seine Messwerte mit
+  (das Board muss ihn dann nicht messen), die Korrekturen nach Gehör und sein **Cover** (die Mitte als Quadrat, 256 px,
+  als einfaches JPEG; ein Track, den das Board schon hat, bekommt sein Cover, wenn es dort fehlt). Eine 0 setzt die
+  Korrektur am Board nur für die Tracks zurück, die gerade geschickt wurden. Das Board spielt auf −21 LUFS (ihr eigener Pegel ist die Jam-Lautstärke dort).
+  Ein Board mit älterer Firmware (ohne Alben) bekommt die Tracks wie mit 1.3.0: ohne Ordner, „schon da“ nach dem Namen.
 - **Cover**: das Bild aus den Tags der Datei (MP3/WAV/AIFF: ID3, M4A: covr, FLAC: PICTURE), sonst ein Bild im Ordner –
   gleich benannt wie der Track, oder `cover`/`folder`/`front`/`album`/`artwork`.jpg/png daneben oder im gewählten
   Ordner, oder das einzige Bild daneben. Ohne Bild bekommt die Platte ein gezeichnetes Label in einer eigenen Farbe mit
@@ -99,6 +115,14 @@ iPhone Duo: zugeklappt, halb aufgeklappt, ganz aufgeklappt): `ios/JamPlayer.swif
 [ios/README.md](ios/README.md).
 
 ## Versionen
+
+- **1.4.0** – Senden an das Nano Board mit **Alben**: jeder Ordner des Jam Players ist am Board ein eigenes Album. Das
+  Board merkt sich zu jedem Track die Datei auf dem Mac (Größe und Änderungszeit), ein Track geht nur noch, wenn er neu
+  ist oder sich geändert hat – immer die neueste Version, keine Duplikate. Lose Tracks von früher werden ins passende
+  Album verschoben statt doppelt geschickt, umbenannte oder verschobene Dateien am Board umbenannt, gleichnamige Ordner
+  an verschiedenen Stellen werden getrennte Alben. Die Cover gehen mit (256 px, JPEG). Braucht die Board-Firmware mit Alben;
+  ein älteres Board bekommt die Tracks wie mit 1.3.0. Getestet gegen nachgestellte Board-Server (mit und ohne Alben);
+  mit dem echten Board noch nicht.
 
 - **1.3.0** – „An das Nano Board senden“ (Mac-App, `mac-app/board.js`): Tracks per WLAN auf das große Board, mit
   Messwerten und Korrekturen. Getestet gegen einen nachgestellten Board-Server (WAV direkt, MP3 und M4A über

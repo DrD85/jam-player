@@ -552,9 +552,9 @@
     <div class="sheet" role="dialog" aria-labelledby="boardTitle">
       <div class="sheet-head">
         <div><h2 id="boardTitle" class="dlg-title">Send to the Nano Board</h2>
-          <div id="boardStatus" class="dlg-sub">The tracks of this folder go over Wi-Fi to the board's microSD card, with their
-          loudness and your corrections by ear. On the board: jam player › Wi-Fi on; the Mac in the same network (or in
-          “Nano Board”).</div></div>
+          <div id="boardStatus" class="dlg-sub">The tracks of this folder go over Wi-Fi to the board's microSD card, each folder as
+          an album, with their loudness, your corrections by ear and their covers. A track the board has goes again only as a
+          newer version. On the board: jam player › Wi-Fi on; the Mac in the same network (or in “Nano Board”).</div></div>
         <button id="boardClose" class="dlg-close" aria-label="Close"><span class="ico" style="--icon: var(--ico-close)"></span></button>
       </div>
       <div id="boardRows" class="board-rows"></div>
@@ -655,7 +655,7 @@
   </script>
   <script>
     'use strict';
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.4.0';
     const $ = id => document.getElementById(id);
     // The Mac app's bridge (mac-app/preload.js): folders through macOS, Apple Lossless / AIFF / CAF through afconvert,
     // the window size of the mini player. In Chrome it is missing and the page does it all itself.
@@ -1657,7 +1657,8 @@
       if (!el) return;
       const s = el.children[1];
       s.textContent = progress != null && status === 'sending' ? 'sending ' + Math.round(progress * 100) + ' %' : status;
-      s.className = 's' + (status === 'sent' ? ' ok' : status.startsWith('not sent') ? ' err' : '');
+      const ok = /^(sent|newer version sent|moved into the album|renamed on the board)|cover sent$/.test(status);
+      s.className = 's' + (ok ? ' ok' : status.startsWith('not sent') ? ' err' : '');
       let bar = el.querySelector('.board-bar');
       if (progress != null && status === 'sending') {
         if (!bar) { bar = document.createElement('div'); bar.className = 'board-bar'; bar.innerHTML = '<i></i>'; el.appendChild(bar); }
@@ -1669,6 +1670,35 @@
       $('boardOverlay').hidden = false;
       if (!board.busy) renderBoardRows();
     }
+    // A track's cover for the board: the middle square at 256 px as a plain (baseline) JPEG - the board reads only
+    // those, and small ones quickly. null: the track has no cover.
+    async function boardCover(track) {
+      for (let i = 0; i < 100 && track.coverPending; i++) await new Promise(r => setTimeout(r, 50));
+      await jamCover(track);
+      if (!track.cover) return null;
+      try {
+        const bmp = await createImageBitmap(await (await fetch(track.cover.url)).blob());
+        const side = Math.min(bmp.width, bmp.height), size = Math.min(256, side);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const g = canvas.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+        bmp.close();
+        const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        return jpeg ? new Uint8Array(await jpeg.arrayBuffer()) : null;
+      } catch (err) {
+        log('"' + track.name + '": no cover for the board (' + err.message + ')');
+        return null;
+      }
+    }
+    // A track's album on the board: the folder it lies in (the chosen folder for the tracks at its top), so each folder
+    // of the Jam Player is an album there. board.js makes it a name the card takes (and tells two folders of the same
+    // name apart by the folder above them).
+    function boardAlbum(track) {
+      const parts = track.path.split('/');
+      return parts.length > 1 ? parts[parts.length - 2] : jam.folder;
+    }
     async function sendBoard() {
       if (board.busy || !jam.tracks.length) return;
       board.busy = true;
@@ -1678,8 +1708,13 @@
       host.onBoard(e => {
         if (e.kind === 'track') { boardRow(e.index, e.status, e.progress); $('boardStatus').textContent = 'Sending to the board …'; }
       });
-      const tracks = jam.tracks.map(track => ({ abs: track.src && track.src.path, name: track.name, lufs: track.lufs, play: track.play,
-        peak: track.peak, trim: jamTrim(track) }));
+      $('boardStatus').textContent = 'Making the covers …';
+      const tracks = [];
+      for (const track of jam.tracks) {
+        tracks.push({ abs: track.src && track.src.path, name: track.name, album: boardAlbum(track), lufs: track.lufs, play: track.play,
+          peak: track.peak, trim: jamTrim(track), cover: await boardCover(track) });
+      }
+      $('boardStatus').textContent = 'Looking for the board …';
       const result = await host.sendToBoard({ tracks, everything: $('boardAll').checked });
       board.busy = false;
       $('boardSend').disabled = false;
@@ -1688,7 +1723,12 @@
         toast(result.error, 'error');
         return;
       }
-      const text = result.sent + ' sent' + (result.skipped ? ', ' + result.skipped + ' already on the board' : '') +
+      const text = result.sent + ' sent' + (result.newer ? ', ' + result.newer + (result.newer === 1 ? ' newer version' : ' newer versions') : '') +
+        (result.moved ? ', ' + result.moved + ' moved into ' + (result.moved === 1 ? 'its album' : 'their albums') : '') +
+        (result.renamed ? ', ' + result.renamed + ' renamed on the board' : '') +
+        (result.skipped ? ', ' + result.skipped + ' already on the board' : '') +
+        (result.older ? ', ' + result.older + ' left out (a newer file has the same name)' : '') +
+        (result.covers ? ', ' + result.covers + (result.covers === 1 ? ' cover' : ' covers') : '') +
         (result.failed ? ', ' + result.failed + ' not sent' : '') + ' (' + result.host + ').';
       $('boardStatus').textContent = text + ' The board reads its folder again and measures what came without values.';
       toast(text, result.failed ? 'error' : 'ok');
