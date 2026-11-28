@@ -155,7 +155,8 @@ app.whenReady().then(() => {
   });
   buildMenu();
   registerJam({ ipcMain, dialog, protocol, BrowserWindow, readSettings, writeSettings });
-  registerBoard({ ipcMain, readSettings, writeSettings, allowed });   // "Send to the Nano Board" (board.js)
+  // "Send to the Nano Board" and "Loops from the board" (board.js)
+  registerBoard({ ipcMain, readSettings, writeSettings, allowed, dialog, shell, BrowserWindow });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

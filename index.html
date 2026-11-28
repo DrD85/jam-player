@@ -29,6 +29,7 @@
       --ico-close: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6L6 18'/></g></svg>");
       --ico-large: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'/></g></svg>");
       --ico-board: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='12' width='18' height='8' rx='2'/><path d='M12 3v7M8.5 6.5 12 3l3.5 3.5'/><path d='M7 16h.01M11 16h.01'/></g></svg>");
+      --ico-loops: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='12' width='18' height='8' rx='2'/><path d='M12 3v7M8.5 6.5 12 10l3.5-3.5'/><path d='M7 16h.01M11 16h.01'/></g></svg>");
       --ico-mini: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 14h6v6M20 10h-6V4M10 14l-6.5 6.5M14 10l6.5-6.5'/></g></svg>");
     }
 
@@ -363,6 +364,15 @@
     .board-row .s.err { color: #ff5a5a; }
     .board-row .board-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: #24282c; }
     .board-row .board-bar i { display: block; height: 3px; border-radius: 2px; background: #ececec; }
+    .loop-row { grid-template-columns: minmax(0, 1fr) auto 26px; }
+    .loop-row .nm { display: grid; gap: 2px; min-width: 0; }
+    .loop-row .m { color: #6f747a; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .loop-row .x { width: 26px; height: 26px; padding: 0; border-radius: 50%; display: grid; place-items: center; border-color: transparent; background: transparent; color: #6f747a; }
+    .loop-row .x:hover { color: #fff; border-color: #3a3f45; }
+    .loop-row .x .ico { width: 12px; height: 12px; }
+    .loops-folder { display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; }
+    .loops-folder b { flex: 0 1 auto; min-width: 0; color: #c8ccd1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .loops-folder .link { flex: none; }
     .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; font-size: 12.5px; color: #9aa0a6; }
     .sheet-foot label { display: inline-flex; align-items: center; gap: 8px; }
     .drop-hint { position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; border: 2px dashed rgba(69, 248, 98, .7); border-radius: 22px;
@@ -398,6 +408,7 @@
       <button id="pick" class="icon-btn" title="Choose the folder with your jam tracks" aria-label="Choose a folder"><span class="ico" style="--icon: var(--ico-folder)"></span></button>
       <button id="midiBtn" class="icon-btn" title="MIDI: previous / play / next from a MIDI controller" aria-label="MIDI"><span class="ico" style="--icon: var(--ico-midi)"></span></button>
       <button id="boardBtn" class="icon-btn board-only" title="Send the tracks to the Nano Board (over Wi-Fi, to its microSD card)" aria-label="Send to the Nano Board"><span class="ico" style="--icon: var(--ico-board)"></span></button>
+      <button id="loopsBtn" class="icon-btn board-only" title="Loops from the Nano Board: the looper's loops it saved on its card, over Wi-Fi into a folder on the Mac" aria-label="Loops from the Nano Board"><span class="ico" style="--icon: var(--ico-loops)"></span></button>
       <span class="tool-sep"></span>
       <button id="toMini" class="icon-btn" title="Mini player" aria-label="Mini player"><span class="ico" style="--icon: var(--ico-mini)"></span></button>
     </div>
@@ -564,6 +575,20 @@
       </div>
     </div>
   </div>
+  <div id="loopsOverlay" class="overlay" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="loopsTitle">
+      <div class="sheet-head">
+        <div><h2 id="loopsTitle" class="dlg-title">Loops from the Nano Board</h2>
+          <div id="loopsStatus" class="dlg-sub"></div></div>
+        <button id="loopsClose" class="dlg-close" aria-label="Close"><span class="ico" style="--icon: var(--ico-close)"></span></button>
+      </div>
+      <div id="loopsRows" class="board-rows"></div>
+      <div class="sheet-foot">
+        <span class="loops-folder">Into <b id="loopsFolder">no folder yet</b><button id="loopsPick" class="link">Choose…</button><button id="loopsShow" class="link" hidden>Show in Finder</button></span>
+        <button id="loopsGet" class="primary btn-small">Download</button>
+      </div>
+    </div>
+  </div>
   <div id="dropHint" class="drop-hint" hidden>Drop the folder to play it</div>
   <div id="toasts" class="toasts"></div>
 
@@ -655,7 +680,7 @@
   </script>
   <script>
     'use strict';
-    const APP_VERSION = '1.4.0';
+    const APP_VERSION = '1.5.0';
     const $ = id => document.getElementById(id);
     // The Mac app's bridge (mac-app/preload.js): folders through macOS, Apple Lossless / AIFF / CAF through afconvert,
     // the window size of the mini player. In Chrome it is missing and the page does it all itself.
@@ -1272,7 +1297,7 @@
         const picture = folderPicture(track);
         try { if (picture) blob = new Blob([await picture.bytes()]); } catch (err) { log('picture not read (' + err.message + ')'); }
       }
-      track.cover = blob ? { url: URL.createObjectURL(blob) } : null;
+      track.cover = blob ? { url: URL.createObjectURL(blob), blob } : null;   // (the Blob too: the board's cover is made from it)
       if (track.cover) jam.covers.push(track.cover.url);
       track.coverPending = false;
       if (track === jamTrack()) renderJam();
@@ -1677,7 +1702,9 @@
       await jamCover(track);
       if (!track.cover) return null;
       try {
-        const bmp = await createImageBitmap(await (await fetch(track.cover.url)).blob());
+        // From the Blob itself: fetch() of the blob: URL is refused by the page's connect-src, so in 1.4.0 no cover
+        // ever reached the board ("Failed to fetch", only in the console) - 2026-11-28.
+        const bmp = await createImageBitmap(track.cover.blob || await (await fetch(track.cover.url)).blob());
         const side = Math.min(bmp.width, bmp.height), size = Math.min(256, side);
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = size;
@@ -1734,6 +1761,123 @@
       toast(text, result.failed ? 'error' : 'ok');
       log('board: ' + text);
     }
+    // ---- Loops from the Nano Board (Mac app: mac-app/board.js) ----
+    // The loops the board's looper saved on its card (drum menu › Save loops): listed newest first with what their
+    // names say, downloaded into a folder on the Mac (the ones not there yet), deleted on the board one by one.
+    const loops = { busy: false, list: [], rows: new Map(), folder: '' };
+    const LOOPS_HINT = 'The loops the board’s looper saved on its card (drum menu › Save loops), as WAV files. On the board: ' +
+      'jam player › Wi-Fi on; the Mac in the same network (or in “Nano Board”).';
+    // "Loop 0007 A, 120 BPM, 4 bars, 2026-11-28 14.05.wav" -> "Loop 7 · A" and "120 BPM · 4 bars · 0:08 · 1.5 MB · 2026-11-28 14:05"
+    function loopInfo(loop) {
+      const m = /^Loop (\d+) ([AB]), (.+)\.wav$/i.exec(loop.name);
+      if (!m) return { title: loop.name, number: 0, part: '', meta: '' };
+      const parts = m[3].split(', ');
+      const date = /^\d{4}-\d\d-\d\d \d\d\.\d\d$/.test(parts[parts.length - 1]) ? parts.pop().replace(/\.(\d\d)$/, ':$1') : '';
+      const what = parts.filter(p => !/^\d+(\.\d+)? s$/.test(p));   // (free length: its seconds are the time below)
+      return { title: 'Loop ' + Number(m[1]) + ' · ' + m[2].toUpperCase(), number: Number(m[1]), part: m[2].toUpperCase(),
+        meta: [...what, jamClock(Math.max(0, (loop.size - 512) / 192000)), (loop.size / 1048576).toFixed(1) + ' MB', date].filter(Boolean).join(' · ') };
+    }
+    const folderText = folder => (folder ? folder.split('/').filter(Boolean).slice(-2).join('/') : 'no folder yet');
+    function renderLoops() {
+      const rows = $('loopsRows');
+      rows.innerHTML = '';
+      loops.rows.clear();
+      const list = loops.list.slice().sort((a, b) => loopInfo(b).number - loopInfo(a).number || (loopInfo(a).part < loopInfo(b).part ? -1 : 1));
+      for (const loop of list) {
+        const info = loopInfo(loop);
+        const el = document.createElement('div');
+        el.className = 'board-row loop-row';
+        el.innerHTML = '<div class="nm"><span class="n"></span><span class="m"></span></div><span class="s"></span>' +
+          '<button class="x" title="Delete it on the board" aria-label="Delete it on the board"><span class="ico" style="--icon: var(--ico-close)"></span></button>';
+        el.querySelector('.n').textContent = info.title;
+        el.querySelector('.m').textContent = info.meta;
+        el.querySelector('.s').textContent = loop.onMac ? 'on the Mac' : 'new';
+        el.querySelector('.s').className = 's' + (loop.onMac ? ' ok' : '');
+        el.querySelector('.x').addEventListener('click', () => deleteLoop(loop));
+        rows.appendChild(el);
+        loops.rows.set(loop.name, el);
+      }
+      if (!list.length) rows.innerHTML = '<div class="board-row"><span class="s">No loops on the board’s card yet.</span></div>';
+      $('loopsFolder').textContent = folderText(loops.folder);
+      $('loopsFolder').title = loops.folder || '';
+      $('loopsShow').hidden = !loops.folder;
+      const fresh = loops.list.filter(l => !l.onMac).length;
+      $('loopsGet').textContent = fresh ? 'Download ' + fresh + (fresh === 1 ? ' loop' : ' loops') : 'Download';
+      $('loopsGet').disabled = loops.busy || !fresh;
+    }
+    function loopRow(name, status, progress) {
+      const el = loops.rows.get(name);
+      if (!el) return;
+      const s = el.querySelector('.s');
+      s.textContent = progress != null && status === 'downloading' ? 'downloading ' + Math.round(progress * 100) + ' %' : status;
+      s.className = 's' + (/^(downloaded|on the Mac)/.test(status) ? ' ok' : status.startsWith('not ') ? ' err' : '');
+      let bar = el.querySelector('.board-bar');
+      if (progress != null && status === 'downloading') {
+        if (!bar) { bar = document.createElement('div'); bar.className = 'board-bar'; bar.innerHTML = '<i></i>'; el.appendChild(bar); }
+        bar.firstChild.style.width = Math.round(progress * 100) + '%';
+      } else if (bar) bar.remove();
+    }
+    async function listLoops() {
+      $('loopsStatus').textContent = 'Looking for the board …';
+      const r = await host.loopsList();
+      loops.folder = r.folder || '';
+      loops.list = r.error ? [] : r.loops;
+      renderLoops();
+      if (r.error) {
+        $('loopsStatus').textContent = r.error;
+        $('loopsRows').innerHTML = '';
+        return;
+      }
+      $('loopsStatus').textContent = !r.card ? 'The board has no microSD card.' : LOOPS_HINT;
+    }
+    function openLoops() {
+      if (!host || !host.loopsList) return;
+      $('loopsOverlay').hidden = false;
+      if (!loops.busy) listLoops();
+    }
+    function closeLoops() { $('loopsOverlay').hidden = true; }
+    async function pickLoopsFolder() {
+      const folder = await host.loopsFolder();
+      if (!folder) return false;
+      if (!loops.busy) await listLoops();   // (which of them are in that folder already)
+      return true;
+    }
+    async function getLoops() {
+      if (loops.busy) return;
+      if (!loops.folder && !await pickLoopsFolder()) return;
+      loops.busy = true;
+      renderLoops();
+      host.onLoops(e => { if (e.kind === 'loop') loopRow(e.name, e.status, e.progress); });
+      $('loopsStatus').textContent = 'Downloading from the board …';
+      const result = await host.loopsDownload(loops.list.filter(l => !l.onMac).map(l => l.name));
+      loops.busy = false;
+      if (result.error) {
+        $('loopsStatus').textContent = result.error;
+        toast(result.error, 'error');
+        $('loopsGet').disabled = false;
+        return;
+      }
+      const text = result.downloaded + (result.downloaded === 1 ? ' loop' : ' loops') + ' downloaded into ' + folderText(loops.folder) +
+        (result.failed ? ', ' + result.failed + ' not' : '') + '.';
+      log('loops: ' + text);
+      toast(text, result.failed ? 'error' : 'ok');
+      await listLoops();
+      $('loopsStatus').textContent = text;
+    }
+    async function deleteLoop(loop) {
+      if (loops.busy || !confirm('Delete “' + loopInfo(loop).title + '” on the board? It is gone from the card then' +
+        (loop.onMac ? ' (the copy on the Mac stays).' : ' – it is not on the Mac.'))) return;
+      const r = await host.loopsDelete(loop.name);
+      if (r.error) toast(r.error, 'error');
+      await listLoops();
+    }
+    $('loopsBtn').addEventListener('click', openLoops);
+    $('loopsClose').addEventListener('click', closeLoops);
+    $('loopsOverlay').addEventListener('click', e => { if (e.target === $('loopsOverlay')) closeLoops(); });
+    $('loopsPick').addEventListener('click', pickLoopsFolder);
+    $('loopsShow').addEventListener('click', () => host.loopsShow());
+    $('loopsGet').addEventListener('click', getLoops);
+
     $('boardBtn').addEventListener('click', openBoard);
     $('boardClose').addEventListener('click', () => { $('boardOverlay').hidden = true; });
     $('boardOverlay').addEventListener('click', e => { if (e.target === $('boardOverlay')) $('boardOverlay').hidden = true; });
@@ -2439,7 +2583,7 @@
     // app's menu has the last two itself); in the large view also the LUFS meter's N (new measurement), 1-5, P.
     document.addEventListener('keydown', e => {
       const mod = e.metaKey || e.ctrlKey;
-      if (e.key === 'Escape') { if (!$('midiOverlay').hidden) closeMidi(); return; }
+      if (e.key === 'Escape') { if (!$('midiOverlay').hidden) closeMidi(); if (!$('loopsOverlay').hidden) closeLoops(); return; }
       if (!host && mod && !e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); jamPick(); return; }
       if (!host && mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); setView(jamStore.view === 'mini' ? 'large' : 'mini'); return; }
       if (mod || e.altKey || (e.target.closest && e.target.closest('input, select, textarea')) || !$('midiOverlay').hidden) return;

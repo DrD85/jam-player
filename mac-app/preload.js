@@ -15,6 +15,16 @@ contextBridge.exposeInMainWorld('jamHost', {
     ipcRenderer.removeAllListeners('board:event');
     ipcRenderer.on('board:event', (event, data) => handler(data));
   },
+  // Loops from the board (board.js): the looper's loops it saved on its card
+  loopsList: () => ipcRenderer.invoke('loops:list'),             // -> { host, card, folder, loops: [{ name, size, onMac }] } or { error, folder }
+  loopsFolder: () => ipcRenderer.invoke('loops:folder'),         // macOS folder dialog -> the folder (kept) or null
+  loopsDownload: names => ipcRenderer.invoke('loops:download', { names }),   // -> { downloaded, onMac, failed } or { error }
+  loopsDelete: name => ipcRenderer.invoke('loops:delete', { name }),         // -> { ok } or { error }
+  loopsShow: () => ipcRenderer.invoke('loops:show'),             // the folder in the Finder
+  onLoops: handler => {                                          // { kind: 'loop', name, status, progress } while downloading
+    ipcRenderer.removeAllListeners('loops:event');
+    ipcRenderer.on('loops:event', (event, data) => handler(data));
+  },
   onMenu: handler => {                                           // 'open', 'view', 'fullscreen-on', 'fullscreen-off'
     ipcRenderer.removeAllListeners('jam:menu');
     ipcRenderer.on('jam:menu', (event, command) => handler(command));

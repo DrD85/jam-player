@@ -412,7 +412,139 @@ async function sendToBoard({ tracks, everything = false, host: preferred = '' },
   return { host: board.host, sent, newer, moved, renamed: renames, skipped, older, failed, covers };
 }
 
-function registerBoard({ ipcMain, readSettings, writeSettings, allowed }) {
+// ---- Loops from the board (1.5.0): the looper's loops the board saved on its card ----
+// The board (firmware with p4_loops.c) keeps them in loops/ on its card as "Loop 0007 A, 120 BPM, 4 bars.wav" (48 kHz,
+// 16 bit, stereo; free length "Loop 0007 B, 8.3 s.wav"; once it knows the time also ", 2026-11-28 14.05"). GET /api/loops
+// lists them (name, size), GET /api/loops/<name> sends one (in pieces, its size in X-Size), DELETE removes one; POST
+// /api/time tells the board the Mac's clock, so loops it saves afterwards carry the date. A loop goes into the folder
+// chosen on the Mac under its own name; one that is there with the same size is on the Mac already, another file of the
+// same name stays and the loop gets " (2)". A download is written beside it as a hidden .part and named when it is whole.
+
+// What a loop's name says: { number, part, rest } (rest: "120 BPM, 4 bars" / "8.3 s", with the date), null: not a loop.
+function loopName(name) {
+  const m = /^Loop (\d+) ([AB]), (.+)\.wav$/i.exec(String(name || ''));
+  return m ? { number: Number(m[1]), part: m[2].toUpperCase(), rest: m[3] } : null;
+}
+
+// The board and its loops: { host, card, loops: [{ name, size }] }, or { error }.
+async function findLoops(preferred) {
+  const hosts = preferred ? [preferred, ...HOSTS.filter(h => h !== preferred)] : HOSTS;
+  let older = false;
+  for (const host of hosts) {
+    try {
+      const r = await request(host, 'GET', '/api/loops', { timeout: 4000 });
+      if (r.status === 404) { older = true; continue; }   // (a board whose firmware has no loops yet)
+      if (r.status !== 200 || !r.json || !Array.isArray(r.json.loops)) continue;
+      // the Mac's clock: loops the board saves from now on carry the date (best effort, the list does not need it)
+      const now = new Date();
+      await request(host, 'POST', '/api/time', { headers: { 'Content-Type': 'text/plain' },
+        body: Math.floor(now.getTime() / 1000) + ' ' + -now.getTimezoneOffset(), timeout: 4000 }).catch(() => {});
+      const loops = r.json.loops.filter(l => l && loopName(l.name) && Number.isFinite(l.size) && l.size >= 44)
+        .map(l => ({ name: l.name, size: l.size }));
+      return { host, card: r.json.card !== false, loops };
+    } catch (err) { /* the next one */ }
+  }
+  if (older) return { error: 'The board answers, but its firmware has no saved loops yet. Send it the new firmware first.' };
+  return { error: 'No Nano Board found. Switch on Wi-Fi in its jam player, and be in the same network (or in "Nano Board").' };
+}
+
+// Where a loop goes in the folder: { file, onMac } - onMac: a file of its name and size is there already.
+function loopTarget(folder, loop) {
+  const file = path.join(folder, loop.name);
+  let st = null;
+  try { st = fs.statSync(file); } catch (err) { /* not there */ }
+  if (!st) return { file, onMac: false };
+  if (st.isFile() && st.size === loop.size) return { file, onMac: true };
+  const base = loop.name.replace(/\.wav$/i, '');
+  for (let n = 2; ; n++) {
+    const other = path.join(folder, `${base} (${n}).wav`);
+    try {
+      const o = fs.statSync(other);
+      if (o.isFile() && o.size === loop.size) return { file: other, onMac: true };
+    } catch (err) {
+      return { file: other, onMac: false };
+    }
+  }
+}
+
+// One loop into `file` (through a hidden .part beside it). Resolves with its bytes, rejects with the reason.
+function fetchLoop(host, loop, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const part = path.join(path.dirname(file), '.' + path.basename(file) + '.part');
+    const [hostname, port] = host.split(':');
+    const req = http.request({ host: hostname, port: Number(port) || 80, family: 4, method: 'GET',
+      path: '/api/loops/' + encodeURIComponent(loop.name), timeout: 15000 }, res => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(res.statusCode === 404 ? 'not on the board any more' : 'the board said ' + res.statusCode));
+        return;
+      }
+      const out = fs.createWriteStream(part);
+      let got = 0, head = Buffer.alloc(0);
+      res.on('data', chunk => {
+        if (head.length < 12) head = Buffer.concat([head, chunk.subarray(0, 12 - head.length)]);
+        got += chunk.length;
+        if (onProgress) onProgress(Math.min(1, got / loop.size));
+      });
+      res.on('aborted', () => out.destroy(new Error('the transfer broke off')));
+      res.pipe(out);
+      out.on('error', err => { fs.rmSync(part, { force: true }); reject(err); });
+      out.on('finish', () => {
+        const whole = got === loop.size && head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WAVE';
+        if (!whole) { fs.rmSync(part, { force: true }); reject(new Error('the transfer broke off')); return; }
+        try { fs.renameSync(part, file); } catch (err) { fs.rmSync(part, { force: true }); reject(err); return; }
+        resolve(got);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('the board does not answer')));
+    req.on('error', err => { fs.rmSync(part, { force: true }); reject(err); });
+    req.end();
+  });
+}
+
+// The loops the board has that are not in the folder yet, into it; names: only these (else all of them).
+// onEvent({ kind: 'loop', name, status, progress }) while it runs. -> { host, downloaded, onMac, failed } or { error }
+async function downloadLoops({ folder, names = null, host: preferred = '' }, onEvent = () => {}) {
+  if (!folder) return { error: 'Choose a folder for the loops first.' };
+  try { fs.mkdirSync(folder, { recursive: true }); } catch (err) { return { error: 'The folder cannot be written: ' + err.message }; }
+  const board = await findLoops(preferred);
+  if (board.error) return board;
+  if (!board.card) return { error: 'The board has no microSD card.' };
+  let downloaded = 0, onMac = 0, failed = 0;
+  for (const loop of board.loops) {
+    if (names && !names.includes(loop.name)) continue;
+    const say = (status, progress = null) => onEvent({ kind: 'loop', name: loop.name, status, progress });
+    const target = loopTarget(folder, loop);
+    if (target.onMac) { onMac++; say('on the Mac'); continue; }
+    try {
+      say('downloading', 0);
+      let shown = -1;
+      await fetchLoop(board.host, loop, target.file, p => { const pct = Math.floor(p * 100); if (pct !== shown) { shown = pct; say('downloading', p); } });
+      downloaded++;
+      say(path.basename(target.file) === loop.name ? 'downloaded' : 'downloaded as ' + path.basename(target.file));
+    } catch (err) {
+      failed++;
+      say('not downloaded: ' + err.message);
+    }
+  }
+  return { host: board.host, downloaded, onMac, failed };
+}
+
+// One loop off the board's card. -> { ok, host } or { error }
+async function deleteLoop({ name, host: preferred = '' }) {
+  if (!loopName(name)) return { error: 'Not a loop.' };
+  const hosts = preferred ? [preferred, ...HOSTS.filter(h => h !== preferred)] : HOSTS;
+  for (const host of hosts) {
+    try {
+      const r = await request(host, 'DELETE', '/api/loops/' + encodeURIComponent(name), { timeout: 8000 });
+      if (r.status === 200 && r.json && r.json.ok) return { ok: true, host };
+      if (r.status === 404 && r.json) return { error: 'It is not on the board any more.' };
+    } catch (err) { /* the next one */ }
+  }
+  return { error: 'No Nano Board found.' };
+}
+
+function registerBoard({ ipcMain, readSettings, writeSettings, allowed, dialog, shell, BrowserWindow }) {
   let busy = false;
   ipcMain.handle('board:send', async (event, options) => {
     if (busy) return { error: 'Already sending.' };
@@ -432,6 +564,39 @@ function registerBoard({ ipcMain, readSettings, writeSettings, allowed }) {
       busy = false;
     }
   });
+
+  // Loops from the board: the list (each marked when it is in the folder already), the folder, download, delete.
+  const boardHost = () => process.env.JAM_BOARD || readSettings().boardHost || '';
+  const loopsFolder = () => readSettings().loopsFolder || '';
+  ipcMain.handle('loops:list', async () => {
+    const board = await findLoops(boardHost());
+    if (board.error) return { error: board.error, folder: loopsFolder() };
+    writeSettings({ ...readSettings(), boardHost: board.host });
+    const folder = loopsFolder();
+    return { host: board.host, card: board.card, folder,
+      loops: board.loops.map(l => ({ ...l, onMac: Boolean(folder) && loopTarget(folder, l).onMac })) };
+  });
+  ipcMain.handle('loops:folder', async event => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: 'Folder for the loops from the board',
+      buttonLabel: 'Choose', properties: ['openDirectory', 'createDirectory'], defaultPath: loopsFolder() || undefined });
+    if (r.canceled || !r.filePaths.length) return null;
+    writeSettings({ ...readSettings(), loopsFolder: r.filePaths[0] });
+    return r.filePaths[0];
+  });
+  let loading = false;
+  ipcMain.handle('loops:download', async (event, options) => {
+    if (loading) return { error: 'Already downloading.' };
+    loading = true;
+    try {
+      const names = options && Array.isArray(options.names) ? options.names.filter(n => typeof n === 'string') : null;
+      return await downloadLoops({ folder: loopsFolder(), names, host: boardHost() },
+        e => { if (!event.sender.isDestroyed()) event.sender.send('loops:event', e); });
+    } finally {
+      loading = false;
+    }
+  });
+  ipcMain.handle('loops:delete', (event, options) => deleteLoop({ name: options && options.name, host: boardHost() }));
+  ipcMain.handle('loops:show', () => { if (loopsFolder()) shell.openPath(loopsFolder()); });
 }
 
-module.exports = { registerBoard, sendToBoard, boardReadsWav, boardName, boardAlbum };
+module.exports = { registerBoard, sendToBoard, boardReadsWav, boardName, boardAlbum, findLoops, downloadLoops, deleteLoop, loopName };

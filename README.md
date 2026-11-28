@@ -65,6 +65,14 @@ Zwei Ansichten:
   als einfaches JPEG; ein Track, den das Board schon hat, bekommt sein Cover, wenn es dort fehlt). Eine 0 setzt die
   Korrektur am Board nur für die Tracks zurück, die gerade geschickt wurden. Das Board spielt auf −21 LUFS (ihr eigener Pegel ist die Jam-Lautstärke dort).
   Ein Board mit älterer Firmware (ohne Alben) bekommt die Tracks wie mit 1.3.0: ohne Ordner, „schon da“ nach dem Namen.
+- **Loops vom Nano Board** (nur Mac-App, Knopf mit dem Pfeil nach unten neben dem Senden-Knopf): die Loops, die der
+  Looper des großen Boards auf seiner Karte gespeichert hat (am Board: Drum-Menü › „Save loops“, jeder Teil A / B als
+  WAV, 48 kHz / 16 Bit, z. B. „Loop 0007 A, 120 BPM, 4 bars.wav“; mit Takten steht das Tempo auch in der Datei, für
+  Logic & Co.). Die Liste zeigt die neuesten zuerst, mit Tempo, Takten, Länge, Größe und – wenn das Board die Uhrzeit
+  kennt – dem Datum; „Download“ holt per WLAN die, die noch nicht im gewählten Ordner liegen (gleicher Name und gleiche
+  Größe = schon da; eine andere Datei gleichen Namens bleibt, der Loop kommt als „… (2).wav“). Das × löscht einen Loop
+  auf der Karte (mit Rückfrage). Beim Öffnen bekommt das Board die Uhrzeit des Mac: Loops, die es danach speichert,
+  tragen das Datum im Namen (eine eigene Uhr hat es nicht).
 - **Cover**: das Bild aus den Tags der Datei (MP3/WAV/AIFF: ID3, M4A: covr, FLAC: PICTURE), sonst ein Bild im Ordner –
   gleich benannt wie der Track, oder `cover`/`folder`/`front`/`album`/`artwork`.jpg/png daneben oder im gewählten
   Ordner, oder das einzige Bild daneben. Ohne Bild bekommt die Platte ein gezeichnetes Label in einer eigenen Farbe mit
@@ -115,6 +123,12 @@ iPhone Duo: zugeklappt, halb aufgeklappt, ganz aufgeklappt): `ios/JamPlayer.swif
 [ios/README.md](ios/README.md).
 
 ## Versionen
+
+- **1.5.0** – **Loops vom Nano Board**: die Loops, die der Looper des großen Boards auf seiner Karte gespeichert hat,
+  per WLAN in einen Ordner auf dem Mac holen (nur die neuen) und am Board löschen. Braucht die Board-Firmware mit
+  „Save loops“ (sonst sagt der Dialog, dass die Firmware zu alt ist). Getestet gegen den nachgestellten Board-Server
+  (`nano-cortex-controller-p4/firmware/tools/mock-board`) mit Dateien, wie das Board sie schreibt; mit dem echten Board
+  noch nicht.
 
 - **1.4.0** – Senden an das Nano Board mit **Alben**: jeder Ordner des Jam Players ist am Board ein eigenes Album. Das
   Board merkt sich zu jedem Track die Datei auf dem Mac (Größe und Änderungszeit), ein Track geht nur noch, wenn er neu
