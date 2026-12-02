@@ -124,6 +124,11 @@ iPhone Duo: zugeklappt, halb aufgeklappt, ganz aufgeklappt): `ios/JamPlayer.swif
 
 ## Versionen
 
+- **1.6.0** – **Loops zum Nano Board**: „Send loops…“ im Loops-Dialog schickt Audiodateien vom Mac auf die
+  Karte des großen Boards (Ordner `loops/`, neben dessen eigenen Loops); am Board kommen sie über das Schlagzeug-Menü
+  (Load loop) in Part A oder B. Was nicht 48 kHz / 16 Bit / Stereo ist, wandelt macOS vorher um; das Tempo (aus dem
+  acid-Chunk der Datei oder „96 BPM“ im Namen) geht im Kopf der Datei mit. Länger als ein Part (das Board sagt wie
+  lang) geht nicht. Braucht die Board-Firmware 1.3.0 (PUT /api/loops). Getestet gegen den nachgestellten Board-Server.
 - **1.5.0** – **Loops vom Nano Board**: die Loops, die der Looper des großen Boards auf seiner Karte gespeichert hat,
   per WLAN in einen Ordner auf dem Mac holen (nur die neuen) und am Board löschen. Braucht die Board-Firmware mit
   „Save loops“ (sonst sagt der Dialog, dass die Firmware zu alt ist). Getestet gegen den nachgestellten Board-Server

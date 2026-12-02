@@ -21,7 +21,9 @@ contextBridge.exposeInMainWorld('jamHost', {
   loopsDownload: names => ipcRenderer.invoke('loops:download', { names }),   // -> { downloaded, onMac, failed } or { error }
   loopsDelete: name => ipcRenderer.invoke('loops:delete', { name }),         // -> { ok } or { error }
   loopsShow: () => ipcRenderer.invoke('loops:show'),             // the folder in the Finder
-  onLoops: handler => {                                          // { kind: 'loop', name, status, progress } while downloading
+  loopsChoose: () => ipcRenderer.invoke('loops:choose'),         // macOS file dialog -> the chosen files (may be sent)
+  loopsSend: files => ipcRenderer.invoke('loops:send', { files }),   // -> { sent, onBoard, refused, failed } or { error }
+  onLoops: handler => {                                          // { kind: 'loop' | 'send', name, status, progress } while it runs
     ipcRenderer.removeAllListeners('loops:event');
     ipcRenderer.on('loops:event', (event, data) => handler(data));
   },

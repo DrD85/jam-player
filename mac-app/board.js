@@ -426,8 +426,10 @@ function loopName(name) {
   return m ? { number: Number(m[1]), part: m[2].toUpperCase(), rest: m[3] } : null;
 }
 
-// The board and its loops: { host, card, loops: [{ name, size }] }, or { error }.
-async function findLoops(preferred) {
+// The board and its loops: { host, card, looper, loops: [{ name, size }] }, or { error }. The board's own loops only
+// (the ones it saved); all: also the ones the Mac sent (1.6.0). looper: { max, bpm, beats } from a board that
+// takes loops (null: an older firmware).
+async function findLoops(preferred, { all = false } = {}) {
   const hosts = preferred ? [preferred, ...HOSTS.filter(h => h !== preferred)] : HOSTS;
   let older = false;
   for (const host of hosts) {
@@ -439,9 +441,11 @@ async function findLoops(preferred) {
       const now = new Date();
       await request(host, 'POST', '/api/time', { headers: { 'Content-Type': 'text/plain' },
         body: Math.floor(now.getTime() / 1000) + ' ' + -now.getTimezoneOffset(), timeout: 4000 }).catch(() => {});
-      const loops = r.json.loops.filter(l => l && loopName(l.name) && Number.isFinite(l.size) && l.size >= 44)
-        .map(l => ({ name: l.name, size: l.size }));
-      return { host, card: r.json.card !== false, loops };
+      const loops = r.json.loops.filter(l => l && typeof l.name === 'string' && (loopName(l.name) || (all && loopFileOk(l.name))) &&
+        Number.isFinite(l.size) && l.size >= 44).map(l => ({ name: l.name, size: l.size, fromMac: !loopName(l.name) }));
+      const lp = r.json.looper;
+      const looper = lp && Number.isFinite(lp.max) ? { max: lp.max, bpm: Number(lp.bpm) || 0, beats: Number(lp.beats) || 4 } : null;
+      return { host, card: r.json.card !== false, looper, loops };
     } catch (err) { /* the next one */ }
   }
   if (older) return { error: 'The board answers, but its firmware has no saved loops yet. Send it the new firmware first.' };
@@ -530,9 +534,207 @@ async function downloadLoops({ folder, names = null, host: preferred = '' }, onE
   return { host: board.host, downloaded, onMac, failed };
 }
 
-// One loop off the board's card. -> { ok, host } or { error }
+// ---- Loops to the board (1.6.0, 2026-11-28): loops from the Mac into the board's loops/ folder ----
+// The board (firmware with PUT /api/loops/<name>) takes a WAV of 48 kHz, 16 bit, stereo no longer than a part of its
+// looper holds; GET /api/loops says how long that is ("looper": max frames, the Nano's tempo, beats per bar). On the
+// board the loop then goes into a part from the drum menu (Load loop). Anything else is made into such a WAV by macOS
+// first (afconvert: 48 kHz, 16 bit, a mono file on both sides); the file that goes is written as the board writes its
+// own loops - a 512-byte header with an "acid" chunk holding the loop's tempo when it is known (the file's own acid
+// chunk, as Logic and Ableton write it, or "96 BPM" / "96bpm" in its name), so the board shows it and counts its bars.
+// Its name on the board: the file's name as the card takes it (letters, digits, spaces and , . - ( ) _ & + ' - an
+// accent dropped, anything else a '-'). A loop the board has under that name with the same size is not sent again.
+const RATE = 48000;
+const LOOP_HEAD = 512;
+
+// The header of a WAV in buf: { format, channels, rate, bits, dataOffset, dataBytes, acidBpm } or null.
+function wavInfo(buf) {
+  if (buf.length < 12 || buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WAVE') return null;
+  const out = { format: 0, channels: 0, rate: 0, bits: 0, dataOffset: 0, dataBytes: 0, acidBpm: 0 };
+  for (let p = 12; p + 8 <= buf.length;) {
+    const id = buf.toString('latin1', p, p + 4), size = buf.readUInt32LE(p + 4);
+    if (id === 'fmt ' && p + 24 <= buf.length) {
+      out.format = buf.readUInt16LE(p + 8);
+      out.channels = buf.readUInt16LE(p + 10);
+      out.rate = buf.readUInt32LE(p + 12);
+      out.bits = buf.readUInt16LE(p + 22);
+      if (out.format === 0xfffe && p + 34 <= buf.length) out.format = buf.readUInt16LE(p + 32);
+    } else if (id === 'acid' && size >= 24 && p + 32 <= buf.length) {
+      const bpm = buf.readFloatLE(p + 28);
+      if (bpm >= 30 && bpm <= 300) out.acidBpm = bpm;
+    } else if (id === 'data') {
+      out.dataOffset = p + 8;
+      out.dataBytes = size;
+      return out.format ? out : null;
+    }
+    p += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+// The first bytes of a file (a WAV's chunks before its samples).
+function headOf(file, n = 65536) {
+  const buf = Buffer.alloc(n);
+  const fd = fs.openSync(file, 'r');
+  try { return buf.subarray(0, fs.readSync(fd, buf, 0, n, 0)); } finally { fs.closeSync(fd); }
+}
+
+// "Funk 96 BPM", "funk_96bpm" -> 96 (30-300), else 0 (as the board's loop_wav_tempo)
+function tempoFromName(name) {
+  const m = /(\d+(?:\.\d+)?)\s*bpm/i.exec(String(name || ''));
+  const bpm = m ? Number(m[1]) : 0;
+  return bpm >= 30 && bpm <= 300 ? bpm : 0;
+}
+
+// A name the board takes for a loop's file (its loop_wav_file_ok): letters, digits, spaces and , . - ( ) _ & + ' ending
+// in .wav, not starting with '.' or a space, no "..", shorter than 96 bytes.
+const loopFileOk = name => typeof name === 'string' && name.length >= 5 && name.length < 96 && /\.wav$/i.test(name) &&
+  /^[A-Za-z0-9 ,.\-()_&+']+$/.test(name) && !/^[. ]/.test(name) && !name.includes('..');
+
+// The loop's name on the board's card (as loop_wav_file_ok takes it), with ".wav".
+function loopBoardName(file) {
+  let base = path.basename(String(file || '')).replace(/\.[^.]*$/, '');
+  base = base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss')
+    .replace(/[^A-Za-z0-9 ,.\-()_&+']/g, '-').replace(/\.{2,}/g, '.').replace(/-{2,}/g, '-').replace(/\s+/g, ' ')
+    .replace(/^[. ]+/, '').slice(0, 80).replace(/[. ]+$/, '');
+  if (!/[A-Za-z0-9]/.test(base)) base = '';             // (nothing of the name left)
+  if (/^loop \d/i.test(base)) base = 'Mac ' + base;   // ("Loop 7 ..." are the board's own, numbered)
+  return (base || 'Loop from the Mac') + '.wav';
+}
+
+// The header of a loop as the board writes its own (main/p4_loops.c, loop_wav_header): 512 bytes.
+function loopWavHeader(frames, bpm, beatsPerBar = 4) {
+  const h = Buffer.alloc(LOOP_HEAD);
+  const data = frames * 4;
+  h.write('RIFF', 0, 'latin1');
+  h.writeUInt32LE(LOOP_HEAD - 8 + data, 4);
+  h.write('WAVE', 8, 'latin1');
+  let p = 12;
+  h.write('fmt ', p, 'latin1');
+  h.writeUInt32LE(16, p + 4);
+  h.writeUInt16LE(1, p + 8);
+  h.writeUInt16LE(2, p + 10);
+  h.writeUInt32LE(RATE, p + 12);
+  h.writeUInt32LE(RATE * 4, p + 16);
+  h.writeUInt16LE(4, p + 20);
+  h.writeUInt16LE(16, p + 22);
+  p += 24;
+  const beats = bpm > 0 ? Math.round(frames / (RATE * 60 / bpm)) : 0;
+  if (beats > 0) {   // (the layout libsndfile reads: flags, root note, two unknown, beats, meter, tempo)
+    h.write('acid', p, 'latin1');
+    h.writeUInt32LE(24, p + 4);
+    h.writeUInt32LE(0x04, p + 8);
+    h.writeUInt16LE(60, p + 12);
+    h.writeUInt16LE(0x8000, p + 14);
+    h.writeFloatLE(0, p + 16);
+    h.writeUInt32LE(beats, p + 20);
+    h.writeUInt16LE(4, p + 24);
+    h.writeUInt16LE(beatsPerBar, p + 26);
+    h.writeFloatLE(bpm, p + 28);
+    p += 32;
+  }
+  const dataHead = LOOP_HEAD - 8;
+  h.write('JUNK', p, 'latin1');
+  h.writeUInt32LE(dataHead - p - 8, p + 4);
+  h.write('data', dataHead, 'latin1');
+  h.writeUInt32LE(data, dataHead + 4);
+  return h;
+}
+
+// Whole bars of `bar` frames within 10 ms (as the board's loop_wav_fit): the bars, else 0 (free length there).
+function barsOf(frames, bpm, beats) {
+  if (!(bpm >= 30 && bpm <= 300) || !frames) return 0;
+  const bar = Math.floor(RATE * 60 * 100 / Math.round(bpm * 100) * (beats || 4));   // (as the board's bar_frames)
+  const n = Math.round(frames / bar);
+  return n >= 1 && n <= 999 && Math.abs(n * bar - frames) <= 480 ? n : 0;
+}
+
+function afconvertLoop(file, out) {
+  return new Promise((resolve, reject) => {
+    execFile('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16@48000', '-c', '2', file, out], { timeout: 180000 },
+      err => (err ? reject(new Error('macOS could not read it')) : resolve()));
+  });
+}
+
+// One file made into the board's kind of loop, in `temp`: { file, name, frames, bpm, converted } (or it throws).
+async function prepareLoop(src, temp) {
+  let from = src, converted = false;
+  let info = /\.wav$/i.test(src) ? wavInfo(headOf(src)) : null;
+  const ownBpm = info ? info.acidBpm : 0;
+  if (!info || info.format !== 1 || info.rate !== RATE || info.channels !== 2 || info.bits !== 16) {
+    from = path.join(temp, 'converted.wav');
+    await afconvertLoop(src, from);
+    info = wavInfo(headOf(from));
+    converted = true;
+    if (!info) throw new Error('macOS could not convert it');
+  }
+  const size = fs.statSync(from).size;
+  const bytes = Math.min(info.dataBytes, size - info.dataOffset) & ~3;
+  const frames = bytes / 4;
+  const bpm = ownBpm || tempoFromName(path.basename(src));
+  const file = path.join(temp, 'loop.wav');
+  const pcm = Buffer.alloc(bytes);
+  const fd = fs.openSync(from, 'r');
+  try { fs.readSync(fd, pcm, 0, bytes, info.dataOffset); } finally { fs.closeSync(fd); }
+  fs.writeFileSync(file, Buffer.concat([loopWavHeader(frames, bpm), pcm]));
+  return { file, name: loopBoardName(src), frames, bpm, converted };
+}
+
+// files: the Mac's audio files. onEvent({ kind: 'send', name, source, status, progress, meta }) while it runs.
+// -> { host, sent, onBoard, refused, failed } or { error }
+async function sendLoops({ files, host: preferred = '' }, onEvent = () => {}) {
+  const board = await findLoops(preferred, { all: true });
+  if (board.error) return board;
+  if (!board.card) return { error: 'The board has no microSD card.' };
+  if (!board.looper || !(board.looper.max > 0)) return { error: 'The board’s firmware cannot take loops yet (or its looper has no memory). Send it the new firmware first.' };
+  const max = board.looper.max, there = new Map(board.loops.map(l => [l.name.toLowerCase(), l.size]));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'loops-to-board-'));
+  let sent = 0, onBoard = 0, refused = 0, failed = 0;
+  try {
+    for (const src of files) {
+      let name = loopBoardName(src), meta = '';
+      const say = (status, progress = null) => onEvent({ kind: 'send', name, source: path.basename(src), status, progress, meta });
+      try {
+        say('converting');
+        const loop = await prepareLoop(src, temp);
+        const seconds = loop.frames / RATE;
+        const bars = barsOf(loop.frames, board.looper.bpm, board.looper.beats);
+        meta = [loop.bpm ? (Number.isInteger(loop.bpm) ? loop.bpm : loop.bpm.toFixed(1)) + ' BPM' : '', seconds.toFixed(1) + ' s',
+          !board.looper.bpm ? '' : bars ? bars + (bars === 1 ? ' bar' : ' bars') + ' of ' + Math.round(board.looper.bpm) + ' BPM'
+            : 'free length on the board (' + Math.round(board.looper.bpm) + ' BPM)'].filter(Boolean).join(' · ');
+        if (loop.frames > max) {
+          refused++;
+          say('too long: ' + seconds.toFixed(1) + ' s, a part holds ' + (max / RATE).toFixed(1) + ' s');
+          continue;
+        }
+        if (loop.frames < RATE / 10) { refused++; say('too short'); continue; }
+        const size = fs.statSync(loop.file).size;
+        if (there.get(name.toLowerCase()) === size) { onBoard++; say('on the board'); continue; }
+        say('sending', 0);
+        let shown = -1;
+        const r = await request(board.host, 'PUT', '/api/loops/' + encodeURIComponent(name), {
+          headers: { 'Content-Type': 'audio/wav' }, file: loop.file, timeout: 30000,
+          onProgress: p => { const pct = Math.floor(p * 100); if (pct !== shown) { shown = pct; say('sending', p); } } });
+        if (r.status === 404 || r.status === 405) throw new Error('the board’s firmware cannot take loops yet');
+        if (r.status !== 200 || !r.json || !r.json.ok) throw new Error((r.json && r.json.error) || 'the board said ' + r.status);
+        sent++;
+        there.set(name.toLowerCase(), size);
+        say(loop.converted ? 'sent (converted to 48 kHz)' : 'sent');
+      } catch (err) {
+        failed++;
+        say('not sent: ' + err.message);
+      } finally {
+        for (const f of ['converted.wav', 'loop.wav']) fs.rmSync(path.join(temp, f), { force: true });
+      }
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+  return { host: board.host, sent, onBoard, refused, failed };
+}
+
+// One loop off the board's card (its own, or one from the Mac). -> { ok, host } or { error }
 async function deleteLoop({ name, host: preferred = '' }) {
-  if (!loopName(name)) return { error: 'Not a loop.' };
+  if (!loopFileOk(name)) return { error: 'Not a loop.' };
   const hosts = preferred ? [preferred, ...HOSTS.filter(h => h !== preferred)] : HOSTS;
   for (const host of hosts) {
     try {
@@ -569,12 +771,12 @@ function registerBoard({ ipcMain, readSettings, writeSettings, allowed, dialog, 
   const boardHost = () => process.env.JAM_BOARD || readSettings().boardHost || '';
   const loopsFolder = () => readSettings().loopsFolder || '';
   ipcMain.handle('loops:list', async () => {
-    const board = await findLoops(boardHost());
+    const board = await findLoops(boardHost(), { all: true });
     if (board.error) return { error: board.error, folder: loopsFolder() };
     writeSettings({ ...readSettings(), boardHost: board.host });
     const folder = loopsFolder();
-    return { host: board.host, card: board.card, folder,
-      loops: board.loops.map(l => ({ ...l, onMac: Boolean(folder) && loopTarget(folder, l).onMac })) };
+    return { host: board.host, card: board.card, folder, looper: board.looper,
+      loops: board.loops.map(l => ({ ...l, onMac: !l.fromMac && Boolean(folder) && loopTarget(folder, l).onMac })) };
   });
   ipcMain.handle('loops:folder', async event => {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: 'Folder for the loops from the board',
@@ -596,7 +798,31 @@ function registerBoard({ ipcMain, readSettings, writeSettings, allowed, dialog, 
     }
   });
   ipcMain.handle('loops:delete', (event, options) => deleteLoop({ name: options && options.name, host: boardHost() }));
+  // Loops to the board (1.6.0): the files chosen in the macOS dialog - only these can be sent
+  const chosenLoops = new Set();
+  ipcMain.handle('loops:choose', async event => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), { title: 'Loops for the Nano Board',
+      message: 'They go to the board’s card; on the board: drum menu › Load loop.', buttonLabel: 'Send',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Audio', extensions: ['wav', 'aif', 'aiff', 'aifc', 'caf', 'm4a', 'mp3', 'flac'] }] });
+    if (r.canceled || !r.filePaths.length) return [];
+    r.filePaths.forEach(f => chosenLoops.add(f));
+    return r.filePaths;
+  });
+  ipcMain.handle('loops:send', async (event, options) => {
+    if (loading) return { error: 'Busy with the board.' };
+    loading = true;
+    try {
+      const files = (options && Array.isArray(options.files) ? options.files : [])
+        .filter(f => typeof f === 'string' && chosenLoops.has(f) && fs.existsSync(f));
+      if (!files.length) return { error: 'No loops to send.' };
+      return await sendLoops({ files, host: boardHost() }, e => { if (!event.sender.isDestroyed()) event.sender.send('loops:event', e); });
+    } finally {
+      loading = false;
+    }
+  });
   ipcMain.handle('loops:show', () => { if (loopsFolder()) shell.openPath(loopsFolder()); });
 }
 
-module.exports = { registerBoard, sendToBoard, boardReadsWav, boardName, boardAlbum, findLoops, downloadLoops, deleteLoop, loopName };
+module.exports = { registerBoard, sendToBoard, boardReadsWav, boardName, boardAlbum, findLoops, downloadLoops, deleteLoop, loopName,
+  sendLoops, loopBoardName, loopFileOk, loopWavHeader, wavInfo, tempoFromName, barsOf };
