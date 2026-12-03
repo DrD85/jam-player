@@ -76,9 +76,11 @@ struct RootView: View {
 
 // The top bar: brand, folder, output, MIDI (and in the large views the meter's switch and profile)
 struct TopBar: View {
+    @Environment(JamModel.self) private var jam
     var compact = false
     var withMeter = false
     @State private var midi = false
+    @State private var board = UserDefaults.standard.string(forKey: "sheet") == "board"   // -sheet board: tests
     var body: some View {
         HStack(spacing: 8) {
             ViewThatFits(in: .horizontal) {   // the version goes first when there is no room
@@ -88,17 +90,19 @@ struct TopBar: View {
             .layoutPriority(1)
             Spacer(minLength: 8)
             if withMeter {
-                CompactMeterSwitch()
-                ProfileSwitch()
+                CompactMeterSwitch().fixedSize()
+                ProfileSwitch().fixedSize()   // the brand's version goes first, not the words
                 Rectangle().fill(Theme.divider).frame(width: 1, height: 26).padding(.horizontal, 2)
             }
             FolderButton()
             OutputButton().frame(width: 40, height: 40)
             IconButton(symbol: "pianokeys") { midi = true }
+            IconButton(symbol: "externaldrive.badge.wifi") { board = true }   // the Nano Board: tracks and loops over Wi-Fi
         }
         .padding(.horizontal, 16)
         .frame(height: 56)
         .sheet(isPresented: $midi) { MIDISheet().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $board) { BoardSheet().environment(jam).presentationDetents([.large]) }   // (handed on: a sheet shown at the start had none)
     }
 }
 

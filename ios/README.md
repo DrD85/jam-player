@@ -1,7 +1,7 @@
 # Jam Player fürs iPhone (und fürs iPhone Duo)
 
 Der Jam Player als eigene iPhone-App, nicht als Webseite in einer Hülle: eine SwiftUI-App mit AVAudioEngine. Sie
-kann alles, was der Player auf dem Mac kann, plus Sperrbildschirm und Scharnier. Version 1.2.0, wie die Mac-App.
+kann alles, was der Player auf dem Mac kann, plus Sperrbildschirm und Scharnier. Version 1.6.0, wie die Mac-App.
 
 ## Drei Ansichten, je nach Scharnier
 
@@ -45,6 +45,19 @@ Die App liest das Scharnier mit `onHingeChange` (iOS 27.1) und legt die Hälften
   „New after a pause“ und History. Am iPhone liefert der Nano per USB-C alle vier Kanäle; der Meter nimmt 3 / 4. Er
   bleibt aus, bis man ihn einschaltet. Beim ersten Mal fragt iOS nach dem Mikrofon. Zugeklappt hört er nur zu, solange
   sein Blatt offen ist.
+- **Nano Board (7"):** der Knopf ganz rechts oben öffnet das Blatt „Nano Board“, wie in der Mac-App:
+  - **Send tracks** schickt die Tracks des Ordners per WLAN auf die microSD des Boards, jeder Ordner ein Album, mit
+    Lautheit, Korrektur nach Gehör und Cover (≤ 256 px, JPEG). Was das Board schon hat, geht nur als neuere Fassung
+    wieder hin; umbenannte oder verschobene Tracks werden auf dem Board umbenannt / verschoben statt neu geschickt.
+    Formate, die das Board nicht liest, werden vorher in 16-bit-WAV umgerechnet. „Also the tracks the board has
+    already“ schickt alles.
+  - **Loops** zeigt die Loops des Boards, lädt die neuen in den Ordner „Loops from the Nano Board“ (im eigenen Ordner
+    der App, wird nicht als Track gelistet), löscht einzelne und schickt Audiodateien als Loop hin (48 kHz, Tempo aus
+    dem Namen, z. B. „Groove 120bpm“, Länge passend zum Looper des Boards).
+  - Das Board wird unter `nano-board.local` / `192.168.4.1` gesucht. Beim ersten Mal fragt iOS nach dem lokalen
+    Netzwerk.
+  Die Regeln (Namen, Stempel, Schritte, Umrechnung) sind dieselben wie in `mac-app/board.js`; am Mac gegen den
+  Stand-in des Boards Datei für Datei verglichen (`claude-werkzeuge/jam-board-test/run.sh`).
 
 ## Installieren
 
@@ -73,7 +86,7 @@ xcodebuild -scheme JamPlayer -destination 'platform=iOS Simulator,name=iPhone Du
 
 `-folder "Jam Test"` (ein Ordner im eigenen Ordner der App), `-autoplay YES`, `-silent YES` (ohne Ton),
 `-meterTest YES` (Meter auf einem Testton, ohne Mikrofon), `-posture phone|half|flat` (Ansicht erzwingen),
-`-sheet meter|list`, `-tab meter|history`, `-snapshot 669x951` (Bild der App in dieser Größe in den eigenen Ordner).
+`-sheet meter|list|board`, `-tab meter|history`, `-boardTab loops`, `-snapshot 669x951` (Bild der App in dieser Größe in den eigenen Ordner).
 Im Simulator stellt man das Scharnier von Hand in DeviceHub.
 
 ## Anders als am Mac
@@ -96,4 +109,6 @@ Am echten iPhone Duo ist die App installiert, aber noch nicht bedient. Offen:
 - deine Tracks aus iCloud;
 - der Nano am USB-C mit dem Meter;
 - Bluetooth MIDI mit dem Board;
-- der Sperrbildschirm.
+- der Sperrbildschirm;
+- das Nano-Board-Blatt (1.6.0): bisher nur als Mac-Catalyst-Testkopie gegen den Stand-in des Boards gelaufen, nicht
+  am echten Board, nicht mit iCloud-Dateien, und die Frage nach dem lokalen Netzwerk noch nicht gesehen.

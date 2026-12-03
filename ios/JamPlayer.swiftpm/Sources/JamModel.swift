@@ -297,6 +297,17 @@ final class JamModel {
         }
     }
 
+    // A track's picture for the Nano Board (BoardViews): the one shown, else from its tags or the folder - not kept.
+    func coverImage(_ i: Int) async -> UIImage? {
+        guard tracks.indices.contains(i) else { return nil }
+        if let image = covers[tracks[i].id] { return image }
+        guard let folder else { return nil }
+        let url = tracks[i].url, picture = Library.folderPicture(for: tracks[i], in: folder)?.url
+        if let image = await Library.tags(of: url).image { return image }
+        guard let picture else { return nil }
+        return await Task.detached { (try? Library.readable(picture)).flatMap { UIImage(contentsOfFile: $0.path) } }.value
+    }
+
     // ---- The system: audio session, lock screen, Control Center, headphone buttons ----
 
     private func setUpSession() {

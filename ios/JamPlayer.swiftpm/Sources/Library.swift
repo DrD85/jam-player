@@ -55,7 +55,8 @@ enum Library {
                 }
                 let values = try? entry.resourceValues(forKeys: Set(keys))
                 if values?.isDirectory == true {
-                    if depth < 4 { stack.append((entry, depth + 1)) }
+                    // (the loops downloaded from the Nano Board lie in the app's own folder too: not tracks)
+                    if depth < 4 && file != BoardModel.loopsFolderName { stack.append((entry, depth + 1)) }
                     continue
                 }
                 let ext = (file as NSString).pathExtension.lowercased()
